@@ -1,0 +1,1960 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>천자문 부적술사</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;900&family=Noto+Serif+KR:wght@700;900&display=swap');
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #1c1917;
+      color: #f5f5f4;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    .hanja-font { font-family: 'Noto Serif KR', serif; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .talisman-slot { transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1); }
+    .talisman-active {
+      transform: translateY(-6px) scale(1.06);
+      box-shadow: 0 8px 20px -2px rgba(245, 158, 11, 0.55);
+      border-color: #fbbf24 !important;
+      background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%) !important;
+      color: #78350f !important;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    .float-slow { animation: floatSlow 2.6s ease-in-out infinite; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col">
+
+  <!-- 상단 상태 바 -->
+  <header class="w-full bg-stone-900/95 border-b border-amber-700/40 px-3 py-2 flex items-center justify-between gap-2 z-20 shrink-0">
+    <div class="flex items-center gap-2">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-red-700 flex items-center justify-center shadow-md border border-amber-300/60">
+        <span class="hanja-font text-lg font-black text-amber-50">符</span>
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-black text-amber-300 leading-tight">천자문 부적술사</h1>
+        <p id="header-subtitle" class="text-[11px] text-stone-400">제4과 · 연습 & 실전 시험</p>
+      </div>
+    </div>
+
+    <!-- 단원 전환 버튼 -->
+    <div class="flex items-center bg-stone-800 p-1 rounded-xl border border-stone-700 gap-1 overflow-x-auto no-scrollbar">
+      <button id="btn-lesson-4" onclick="switchLesson(4)" class="px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition bg-amber-500 text-stone-950 shrink-0">4과</button>
+      <button id="btn-lesson-5" onclick="switchLesson(5)" class="px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition text-stone-300 hover:text-white shrink-0">5과</button>
+      <button id="btn-lesson-6" onclick="switchLesson(6)" class="px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition text-stone-300 hover:text-white shrink-0">6과</button>
+      <button id="btn-lesson-7" onclick="switchLesson(7)" class="px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition text-stone-300 hover:text-white shrink-0">7과</button>
+      <button id="btn-lesson-8" onclick="switchLesson(8)" class="px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition text-stone-300 hover:text-white shrink-0">8과</button>
+    </div>
+
+    <!-- 수집 현황 & 도감/도움말 -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div class="bg-stone-800/90 border border-amber-500/40 px-2.5 py-1 rounded-xl flex items-center gap-1.5">
+        <span class="text-amber-400 text-xs font-bold">부적</span>
+        <span id="collected-count" class="text-xs sm:text-sm font-black text-amber-200">0 / 15</span>
+      </div>
+      <button onclick="toggleCodex(true)" class="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-stone-950 font-extrabold text-xs shadow transition">
+        한자 도감
+      </button>
+      <button onclick="resetToCheckpoint()" class="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200 font-bold text-xs transition" title="체크포인트 복귀 (R)">
+        복귀(R)
+      </button>
+    </div>
+  </header>
+
+  <!-- 메인 게임 캔버스 영역 -->
+  <main class="relative flex-1 w-full overflow-hidden bg-stone-950">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 좌측 상단 현재 장착 부적 표시 -->
+    <div id="active-pill" class="hidden absolute top-3 left-3 bg-stone-900/90 backdrop-blur-md border border-amber-400/50 rounded-2xl px-3 py-2 shadow-lg pointer-events-none max-w-[260px]">
+      <div class="flex items-center gap-2.5">
+        <div id="active-hanja" class="hanja-font text-2xl sm:text-3xl font-black text-amber-300 w-10 h-10 rounded-xl bg-amber-950/80 border border-amber-400/50 flex items-center justify-center shrink-0">山</div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span id="active-title" class="font-extrabold text-xs sm:text-sm text-amber-200 truncate">뫼 산 (山)</span>
+            <span id="active-key" class="text-[10px] px-1.5 py-0.5 rounded bg-stone-800 text-amber-300 font-bold">1</span>
+          </div>
+          <p id="active-power" class="text-[11px] text-stone-300 leading-snug mt-0.5">가시밭 돌파 & 바위 변신</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 상단 중앙 힌트 배너 -->
+    <div id="hint-banner" class="absolute top-3 left-1/2 -translate-x-1/2 bg-stone-900/90 backdrop-blur-md border border-amber-500/40 rounded-2xl px-3.5 py-2 shadow-xl max-w-[92%] sm:max-w-lg text-center pointer-events-none transition-opacity duration-300">
+      <p id="hint-title" class="text-xs font-extrabold text-amber-300">수련장 입구</p>
+      <p id="hint-desc" class="text-[11px] sm:text-xs text-stone-200 mt-0.5">이동: ← → / 점프: Space / 도술 발동: Z 또는 화면 터치</p>
+    </div>
+
+    <!-- 중앙 토스트 알림 -->
+    <div id="toast-box" class="hidden absolute top-20 left-1/2 -translate-x-1/2 z-30 bg-amber-500 text-stone-950 font-black text-xs sm:text-sm px-4 py-2 rounded-2xl shadow-2xl border-2 border-amber-200 pointer-events-none text-center"></div>
+
+    <!-- 모바일 터치 컨트롤 -->
+    <div class="sm:hidden absolute bottom-3 left-3 right-3 flex items-center justify-between pointer-events-none z-20">
+      <div class="flex gap-2 pointer-events-auto">
+        <button id="touch-left" class="w-12 h-12 rounded-2xl bg-stone-900/80 border border-amber-400/50 text-amber-200 font-black text-lg active:scale-95">◀</button>
+        <button id="touch-right" class="w-12 h-12 rounded-2xl bg-stone-900/80 border border-amber-400/50 text-amber-200 font-black text-lg active:scale-95">▶</button>
+      </div>
+      <div class="flex gap-2 pointer-events-auto">
+        <button id="touch-skill" class="px-4 h-12 rounded-2xl bg-gradient-to-r from-amber-500 to-red-600 border border-amber-200 text-stone-950 font-black text-xs shadow-lg active:scale-95">도술(Z)</button>
+        <button id="touch-jump" class="w-14 h-12 rounded-2xl bg-stone-900/80 border border-amber-400/50 text-amber-200 font-black text-xs active:scale-95">점프</button>
+      </div>
+    </div>
+
+    <!-- 시작 인트로 화면 -->
+    <div id="intro-overlay" class="absolute inset-0 z-40 bg-stone-950/90 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="bg-stone-900 border-2 border-amber-500/60 rounded-3xl max-w-lg w-full p-5 sm:p-7 shadow-2xl text-center">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-red-700 border-2 border-amber-200 shadow-lg mb-3 float-slow">
+          <span class="hanja-font text-4xl font-black text-stone-950">道</span>
+        </div>
+        <h2 class="text-xl sm:text-2xl font-black text-amber-300">천자문 부적술사</h2>
+        <p class="text-xs sm:text-sm text-stone-300 mt-1.5 leading-relaxed">
+          앞반부는 훈·음을 보며 익히는 <span class="text-amber-300 font-bold">연습 구간</span>,<br/>
+          붉은 문루 너머는 뜻·음이 가려지는 <span class="text-red-400 font-bold">실전 시험 구간</span>입니다!
+        </p>
+
+        <div class="grid grid-cols-5 gap-1.5 my-4">
+          <button onclick="selectIntroLesson(4)" id="intro-l4" class="py-2.5 px-1 rounded-xl border-2 border-amber-400 bg-amber-500/20 text-amber-200 font-extrabold text-xs">
+            제4과<br/><span class="text-[10px] font-normal text-stone-300">자연·몸(15)</span>
+          </button>
+          <button onclick="selectIntroLesson(5)" id="intro-l5" class="py-2.5 px-1 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 font-extrabold text-xs">
+            제5과<br/><span class="text-[10px] font-normal text-stone-400">숫자·방위(16)</span>
+          </button>
+          <button onclick="selectIntroLesson(6)" id="intro-l6" class="py-2.5 px-1 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 font-extrabold text-xs">
+            제6과<br/><span class="text-[10px] font-normal text-stone-400">사람·생활(14)</span>
+          </button>
+          <button onclick="selectIntroLesson(7)" id="intro-l7" class="py-2.5 px-1 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 font-extrabold text-xs">
+            제7과<br/><span class="text-[10px] font-normal text-stone-400">물·기상(15)</span>
+          </button>
+          <button onclick="selectIntroLesson(8)" id="intro-l8" class="py-2.5 px-1 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 font-extrabold text-xs">
+            제8과<br/><span class="text-[10px] font-normal text-stone-400">가족·삶(17)</span>
+          </button>
+        </div>
+
+        <div class="bg-stone-800/80 rounded-2xl p-3 text-left text-xs text-stone-300 space-y-1 mb-5 border border-stone-700">
+          <div>• <strong class="text-amber-300">이동 / 점프:</strong> 방향키(← →) 또는 A/D, 점프 Space / W</div>
+          <div>• <strong class="text-amber-300">부적 선택:</strong> 숫자키 1~9, 0, -, = 또는 하단 부적 슬롯 클릭</div>
+          <div>• <strong class="text-amber-300">도술 시전:</strong> <kbd class="px-1.5 py-0.5 bg-stone-700 rounded text-amber-200">Z</kbd> 또는 화면 클릭 (반드시 해당 한자 부적 필요!)</div>
+        </div>
+
+        <button onclick="startGame()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-red-600 hover:from-amber-400 hover:to-red-500 text-stone-950 font-black text-base shadow-xl border border-amber-200 transition active:scale-98">
+          수련 시작하기
+        </button>
+      </div>
+    </div>
+
+    <!-- 한자 도감 모달 -->
+    <div id="codex-overlay" class="hidden absolute inset-0 z-40 bg-stone-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-stone-100 text-stone-900 border-4 border-amber-600 rounded-3xl max-w-3xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+        <div class="bg-amber-600 text-stone-950 px-5 py-3.5 flex items-center justify-between">
+          <h3 id="codex-title" class="font-black text-base sm:text-lg">한자 도감</h3>
+          <button onclick="toggleCodex(false)" class="px-3 py-1 rounded-xl bg-stone-900 text-amber-200 font-extrabold text-xs">닫기</button>
+        </div>
+        <div id="codex-grid" class="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+      </div>
+    </div>
+
+    <!-- 클리어 축하 모달 -->
+    <div id="win-overlay" class="hidden absolute inset-0 z-40 bg-stone-950/85 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="bg-stone-900 border-2 border-amber-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+        <div class="hanja-font text-5xl font-black text-amber-300 mb-2">合格</div>
+        <h3 id="win-title" class="text-xl font-black text-white">단원 실전 시험 통과!</h3>
+        <p id="win-desc" class="text-xs sm:text-sm text-stone-300 mt-2 leading-relaxed">
+          연습 구간과 뜻·음이 가려진 실전 시험을 모두 통과했습니다!
+        </p>
+        <div class="flex gap-2.5 mt-5">
+          <button onclick="replayLesson()" class="flex-1 py-3 rounded-2xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200 font-extrabold text-xs sm:text-sm">다시 수련</button>
+          <button onclick="nextLesson()" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-red-600 text-stone-950 font-black text-xs sm:text-sm shadow-lg">다음 단원 ▶</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 하단 부적 슬롯 바 -->
+  <footer class="w-full bg-stone-900/95 border-t border-amber-700/40 px-1.5 sm:px-2 py-1.5 sm:py-2 z-20 shrink-0">
+    <div id="talisman-bar" class="flex items-center gap-1 overflow-x-auto no-scrollbar w-full max-w-7xl mx-auto justify-start lg:justify-center px-1"></div>
+  </footer>
+
+  <script>
+    // ==================== 1. 단원별 한자 데이터 (4과 ~ 8과) ====================
+    const LESSONS = {
+      4: {
+        id: 4,
+        title: '제4과 · 자연과 몸',
+        subtitle: '제4과 · 자연과 몸 (15자)',
+        talismans: [
+          { id: 1, hanja: '山', hun: '뫼', eum: '산', key: '1', color: '#78716c', power: '바위 변신 · 가시밭 돌파', desc: '세 봉우리가 솟은 산 모양. 단단한 바위 몸으로 변신해 가시밭 위를 걷습니다.' },
+          { id: 2, hanja: '火', hun: '불', eum: '화', key: '2', color: '#ef4444', power: '화염구 발사 · 빙벽 녹이기', desc: '타오르는 불꽃 모양. 화염구를 날려 앞을 막는 빙벽을 녹입니다.' },
+          { id: 3, hanja: '水', hun: '물', eum: '수', key: '3', color: '#3b82f6', power: '물줄기 소환 · 불길 진화', desc: '흐르는 시냇물 모양. 시원한 물줄기로 타오르는 불길 웅덩이를 끕니다.' },
+          { id: 4, hanja: '木', hun: '나무', eum: '목', key: '4', color: '#22c55e', power: '거목 자라기 · 발판 생성', desc: '가지와 뿌리가 뻗은 나무 모양. 높은 곳으로 오를 수 있는 나무 발판을 키웁니다.' },
+          { id: 5, hanja: '金', hun: '쇠', eum: '금', key: '5', color: '#eab308', power: '황금 검기 · 봉인석 절단', desc: '땅속 광맥의 쇠. 예리한 황금 검기를 날려 단단한 봉인석을 베어냅니다.' },
+          { id: 6, hanja: '土', hun: '흙', eum: '토', key: '6', color: '#b45309', power: '흙다리 축조 · 진흙 메우기', desc: '땅 위에 흙무더기가 쌓인 모양. 늪 위에 단단한 흙다리를 놓습니다.' },
+          { id: 7, hanja: '日', hun: '날', eum: '일', key: '7', color: '#f97316', power: '태양 섬광 · 어둠 안개 제거', desc: '둥근 해의 모양. 눈부신 햇빛을 비춰 앞을 가리는 먹구름 안개를 걷어냅니다.' },
+          { id: 8, hanja: '月', hun: '달', eum: '월', key: '8', color: '#a855f7', power: '달빛 공명 · 월광석 해제', desc: '초승달의 모양. 은은한 달빛 파동으로 밤의 봉인석을 엽니다.' },
+          { id: 9, hanja: '目', hun: '눈', eum: '목', key: '9', color: '#06b6d4', power: '천리안 · 투명 다리 투시', desc: '사람의 눈 모양. 보이지 않던 투명 구름 다리를 선명하게 드러냅니다.' },
+          { id: 10, hanja: '耳', hun: '귀', eum: '이', key: '0', color: '#ec4899', power: '청음 파동 · 종소리 관문 해제', desc: '사람의 귀 모양. 소리의 울림을 맞춰 음파 봉인을 해제합니다.' },
+          { id: 11, hanja: '口', hun: '입', eum: '구', key: '-', color: '#f43f5e', power: '진언 외침 · 주문 비석 해제', desc: '벌린 입 모양. 힘찬 진언을 외쳐 주문이 새겨진 비석을 깨뜨립니다.' },
+          { id: 12, hanja: '手', hun: '손', eum: '수', key: '=', color: '#10b981', power: '기운의 손 · 거석 밀어내기', desc: '다섯 손가락을 편 손 모양. 커다란 기운의 손바닥으로 바위를 밀어냅니다.' },
+          { id: 13, hanja: '足', hun: '발', eum: '족', key: 'Q', color: '#6366f1', power: '경공 2단 도약', desc: '무릎과 발의 모양. 공중에서 한 번 더 힘차게 도약합니다.' },
+          { id: 14, hanja: '鳥', hun: '새', eum: '조', key: 'W', color: '#fb7185', power: '깃털 활공 · 바람 타기', desc: '긴 꼬리 새의 모양. 공중에서 날개를 펴 천천히 활공합니다.' },
+          { id: 15, hanja: '牛', hun: '소', eum: '우', key: 'E', color: '#d97706', power: '황소 돌진 · 거대 바위 파쇄', desc: '뿔이 달린 소의 머리. 황소의 힘으로 무거운 바위를 부숩니다.' }
+        ]
+      },
+      5: {
+        id: 5,
+        title: '제5과 · 숫자와 방위',
+        subtitle: '제5과 · 숫자와 방위 (16자)',
+        talismans: [
+          { id: 1, hanja: '一', hun: '하나', eum: '일', key: '1', color: '#ef4444', power: '1칸 외나무다리 소환', desc: '가로획 하나(1). 협곡 위에 1칸짜리 붉은 다리를 놓습니다.' },
+          { id: 2, hanja: '二', hun: '두', eum: '이', key: '2', color: '#f97316', power: '2단 디딤판 소환', desc: '가로획 둘(2). 높이 2단 계단 발판을 소환해 올라갑니다.' },
+          { id: 3, hanja: '三', hun: '석', eum: '삼', key: '3', color: '#eab308', power: '3단 구름 계단 소환', desc: '가로획 셋(3). 3단 하늘 계단을 만들어 높은 언덕을 넘습니다.' },
+          { id: 4, hanja: '四', hun: '넷', eum: '사', key: '4', color: '#22c55e', power: '4중 수호 방패', desc: '숫자 4. 몸 주위에 4겹 보호막을 둘러 4발의 탄환을 막아냅니다.' },
+          { id: 5, hanja: '五', hun: '다섯', eum: '오', key: '5', color: '#06b6d4', power: '5연발 기공탄 발사', desc: '숫자 5. 다섯 발의 기공탄을 연사해 내구도 5의 봉인석을 부숩니다.' },
+          { id: 6, hanja: '六', hun: '여섯', eum: '륙', key: '6', color: '#3b82f6', power: '6칸 얼음 징검다리', desc: '숫자 6. 여섯 개의 냉기 결정으로 뜨거운 용암 웅덩이를 얼립니다.' },
+          { id: 7, hanja: '七', hun: '일곱', eum: '칠', key: '7', color: '#8b5cf6', power: '7줄기 별빛 검기', desc: '숫자 7. 일곱 갈래 검기를 날려 7겹 가시 덩굴을 베어냅니다.' },
+          { id: 8, hanja: '九', hun: '아홉', eum: '구', key: '8', color: '#ec4899', power: '공중 9단 구름 도약', desc: '숫자 9. 공중에서 최대 9번까지 구름을 밟고 연속 도약합니다.' },
+          { id: 9, hanja: '百', hun: '일백', eum: '백', key: '9', color: '#d97706', power: '100근 괴력 충격파', desc: '숫자 100. 백 근 무게의 바위를 산산조각 내는 충격파를 쏩니다.' },
+          { id: 10, hanja: '萬', hun: '일만', eum: '만', key: '0', color: '#10b981', power: '1만 잎사귀 회오리', desc: '숫자 10,000. 만 개의 나뭇잎 회오리로 거대한 모래 폭풍을 걷어냅니다.' },
+          { id: 11, hanja: '億', hun: '억', eum: '억', key: '-', color: '#6366f1', power: '1억 초 시간 정지', desc: '숫자 1억. 초고속으로 회전하는 함정의 시간을 멈춰 통과합니다.' },
+          { id: 12, hanja: '兆', hun: '조', eum: '조', key: '=', color: '#facc15', power: '1조 볼트 낙뢰', desc: '숫자 1조. 하늘에서 1조 볼트 번개를 내려 거대 봉인석을 깨뜨립니다.' },
+          { id: 13, hanja: '上', hun: '위', eum: '상', key: 'Q', color: '#38bdf8', power: '상승 회오리 기류', desc: '기준선 위의 점. 강력한 상승 바람을 타고 높은 누각 위로 솟아오릅니다.' },
+          { id: 14, hanja: '下', hun: '아래', eum: '하', key: 'W', color: '#a8a29e', power: '지면 내려찍기', desc: '기준선 아래의 점. 아래로 강하게 내려찍어 금이 간 바닥판을 깹니다.' },
+          { id: 15, hanja: '左', hun: '왼', eum: '좌', key: 'E', color: '#fb923c', power: '왼쪽 역풍 파동', desc: '왼손을 본뜬 글자. 왼쪽 방향의 인장을 활성화해 결계를 풉니다.' },
+          { id: 16, hanja: '右', hun: '오른', eum: '우', key: 'R', color: '#4ade80', power: '오른쪽 순풍 파동', desc: '오른손을 본뜬 글자. 오른쪽 방향의 인장을 활성화해 결계를 풉니다.' }
+        ]
+      },
+      6: {
+        id: 6,
+        title: '제6과 · 사람과 자연의 조화',
+        subtitle: '제6과 · 사람과 자연의 조화 (14자)',
+        talismans: [
+          { id: 1, hanja: '休', hun: '쉴', eum: '휴', key: '1', color: '#22c55e', power: '나무 그늘 산들바람', desc: '사람(亻)이 나무(木)에 기대어 쉬는 모습. 거센 열풍을 잠재웁니다.' },
+          { id: 2, hanja: '林', hun: '수풀', eum: '림', key: '2', color: '#15803d', power: '쌍나무 덩굴 다리', desc: '나무(木) 둘이 나란히 선 수풀. 협곡을 잇는 튼튼한 숲 다리를 만듭니다.' },
+          { id: 3, hanja: '好', hun: '좋을', eum: '호', key: '3', color: '#f472b6', power: '사랑의 온기 파동', desc: '어머니(女)가 아이(子)를 안아주는 모습. 성난 짐승 석상을 온순하게 달랩니다.' },
+          { id: 4, hanja: '明', hun: '밝을', eum: '명', key: '4', color: '#facc15', power: '일월 광명파', desc: '해(日)와 달(月)이 함께 빛나는 모양. 칠흑 같은 어둠 장막을 걷어냅니다.' },
+          { id: 5, hanja: '炎', hun: '불꽃', eum: '염', key: '5', color: '#dc2626', power: '이중 화염 폭풍', desc: '불(火) 위에 불(火)이 타오르는 모양. 두꺼운 만년설 빙벽을 녹여버립니다.' },
+          { id: 6, hanja: '名', hun: '이름', eum: '명', key: '6', color: '#a855f7', power: '진명 호명 파동', desc: '어두운 저녁(夕)에 입(口)으로 이름을 부름. 명패 석상을 깨워 발판을 소환합니다.' },
+          { id: 7, hanja: '鳴', hun: '울', eum: '명', key: '7', color: '#38bdf8', power: '새소리 공명파', desc: '입(口)으로 새(鳥)가 지저귀는 모습. 맑은 새울음으로 공명석을 울립니다.' },
+          { id: 8, hanja: '男', hun: '남자', eum: '남', key: '8', color: '#d97706', power: '밭갈이 힘(力) 일격', desc: '밭(田)에서 힘(力)을 써서 일하는 남자. 무거운 밭돌을 들어 올려 치웁니다.' },
+          { id: 9, hanja: '女', hun: '여자', eum: '녀', key: '9', color: '#fb7185', power: '비단 소매 활공', desc: '단정히 앉은 여인의 모습. 가벼운 비단 자락으로 바람을 타고 활공합니다.' },
+          { id: 10, hanja: '子', hun: '아들', eum: '자', key: '0', color: '#60a5fa', power: '어린이 도약 발판', desc: '두 팔을 벌린 어린아이 모양. 경쾌한 발걸음으로 높은 담장을 뛰어넘습니다.' },
+          { id: 11, hanja: '夕', hun: '저녁', eum: '석', key: '-', color: '#818cf8', power: '초저녁 별빛 징검다리', desc: '달이 막 떠오르는 저녁(夕). 어스름한 별빛 징검다리를 띄웁니다.' },
+          { id: 12, hanja: '田', hun: '밭', eum: '전', key: '=', color: '#84cc16', power: '비옥한 밭둑 다리', desc: '네모난 밭고랑 모양. 울퉁불퉁한 늪지 위에 반듯한 밭둑길을 만듭니다.' },
+          { id: 13, hanja: '刀', hun: '칼', eum: '도', key: 'Q', color: '#94a3b8', power: '초승달 칼날 베기', desc: '날카로운 칼의 모양. 앞길을 막는 굵은 대나무 울타리를 단숨에 벱니다.' },
+          { id: 14, hanja: '心', hun: '마음', eum: '심', key: 'W', color: '#e11d48', power: '심장 고동 공명', desc: '심장의 모양을 본뜬 글자. 붉은 심장 고동 파동으로 마음의 결계를 풉니다.' }
+        ]
+      },
+      7: {
+        id: 7,
+        title: '제7과 · 물과 기상의 형성자',
+        subtitle: '제7과 · 물과 기상의 형성자 (15자)',
+        talismans: [
+          { id: 1, hanja: '江', hun: '강', eum: '강', key: '1', color: '#0284c7', power: '강물 물결 발사', desc: '물(氵) + 소리(工). 힘찬 강물 파도를 쏘아 수문 석상을 돌립니다.' },
+          { id: 2, hanja: '河', hun: '물', eum: '하', key: '2', color: '#0ea5e9', power: '황하 뗏목 다리', desc: '물(氵) + 소리(可). 넓은 강물 위에 튼튼한 나무 뗏목 다리를 띄웁니다.' },
+          { id: 3, hanja: '海', hun: '바다', eum: '해', key: '3', color: '#1d4ed8', power: '해일 물보라 진화', desc: '물(氵) + 소리(每). 거대한 바다 파도로 거센 불길 웅덩이를 끕니다.' },
+          { id: 4, hanja: '洋', hun: '큰바다', eum: '양', key: '4', color: '#2563eb', power: '대양 물기둥 상승', desc: '물(氵) + 소리(羊). 큰바다의 물기둥을 솟구치게 해 높은 절벽 위로 오릅니다.' },
+          { id: 5, hanja: '雲', hun: '구름', eum: '운', key: '5', color: '#93c5fd', power: '뭉게구름 다단 도약', desc: '비(雨) + 소리(云). 발밑에 뭉게구름을 피워 공중에서 연속 도약합니다.' },
+          { id: 6, hanja: '霜', hun: '서리', eum: '상', key: '6', color: '#bae6fd', power: '하얀 서리 결빙', desc: '비(雨) + 소리(相). 차가운 서리 기운으로 용암 웅덩이를 얼려 건넙니다.' },
+          { id: 7, hanja: '問', hun: '물을', eum: '문', key: '7', color: '#f59e0b', power: '질문 음파 (口)', desc: '문(門) 안에서 입(口)으로 물음. 질문 비석에 답을 건네 다리를 엽니다.' },
+          { id: 8, hanja: '聞', hun: '들을', eum: '문', key: '8', color: '#ec4899', power: '경청 파동 (耳)', desc: '문(門) 틈으로 귀(耳) 기울여 들음. 멀리서 들리는 종소리를 포착해 결계를 풉니다.' },
+          { id: 9, hanja: '工', hun: '장인', eum: '공', key: '9', color: '#d97706', power: '장인의 돌다리 축조', desc: '장인의 연장 모양. 무너진 절벽 사이에 정교한 돌다리를 놓습니다.' },
+          { id: 10, hanja: '可', hun: '옳을', eum: '가', key: '0', color: '#22c55e', power: '허가 인장 파동', desc: '옳다고 허락함. 붉은 허가 도장을 찍어 통행 금지 결계를 해제합니다.' },
+          { id: 11, hanja: '每', hun: '매양', eum: '매', key: '-', color: '#a855f7', power: '3연속 광탄 발사', desc: '늘·매번이라는 뜻. 세 발의 빛 구슬을 연속으로 쏘아 표적석을 깹니다.' },
+          { id: 12, hanja: '雨', hun: '비', eum: '우', key: '=', color: '#38bdf8', power: '단비 소나기 소환', desc: '하늘에서 떨어지는 빗방울. 소나기를 내려 불타는 가시덤불을 진화합니다.' },
+          { id: 13, hanja: '云', hun: '이를', eum: '운', key: 'Q', color: '#818cf8', power: '고대 전언 울림', desc: '말하다(이를 운). 옛 말씀의 울림을 전해 고대 비석을 활성화합니다.' },
+          { id: 14, hanja: '相', hun: '서로', eum: '상', key: 'W', color: '#14b8a6', power: '살필 상 · 투명 다리 투시', desc: '나무(木)를 눈(目)으로 자세히 살핌. 숨겨진 투명 다리를 드러냅니다.' },
+          { id: 15, hanja: '露', hun: '이슬', eum: '로', key: 'E', color: '#67e8f9', power: '새벽 이슬 정화', desc: '비(雨) + 길(路). 맑은 아침 이슬로 독안개 구름을 말끔히 씻어냅니다.' }
+        ]
+      },
+      8: {
+        id: 8,
+        title: '제8과 · 가족과 삶의 한자',
+        subtitle: '제8과 · 가족과 삶의 한자 (17자)',
+        talismans: [
+          { id: 1, hanja: '家', hun: '집', eum: '가', key: '1', color: '#f59e0b', power: '기와지붕 결계 소환', desc: '집 면(宀) 아래 돼지(豕). 아늑한 한옥 지붕 결계로 거센 돌풍을 막아냅니다.' },
+          { id: 2, hanja: '父', hun: '아버지', eum: '부', key: '2', color: '#b45309', power: '회전 돌도끼 투척', desc: '손에 돌도끼를 든 아버지. 회전하는 돌도끼를 날려 거석을 부숩니다.' },
+          { id: 3, hanja: '族', hun: '겨레', eum: '족', key: '3', color: '#dc2626', power: '겨레 깃발 다리 소환', desc: '깃발(方) 아래 화살(矢)이 모인 겨레. 붉은 깃발 다리를 펼쳐 협곡을 건넙니다.' },
+          { id: 4, hanja: '母', hun: '어머니', eum: '모', key: '4', color: '#ec4899', power: '자애로운 온기 파동', desc: '아이를 품어 기르는 어머니. 사나운 산짐승 석상을 온화하게 달랩니다.' },
+          { id: 5, hanja: '夫', hun: '남편', eum: '부', key: '5', color: '#2563eb', power: '상투 장정 괴력파', desc: '머리에 비녀(상투)를 꽂은 어른 남자. 묵직한 장정 충격파로 바위를 깹니다.' },
+          { id: 6, hanja: '祖', hun: '할아버지', eum: '조', key: '6', color: '#8b5cf6', power: '조상 제단 발판 소환', desc: '보일 시(礻) + 또 차(且). 고대 제단 발판을 깨워 높은 언덕으로 오릅니다.' },
+          { id: 7, hanja: '婦', hun: '아내', eum: '부', key: '7', color: '#10b981', power: '빗자루 회오리 돌풍', desc: '여자(女) + 빗자루(帚). 상쾌한 회오리바람을 일으켜 먼지 폭풍을 쓸어냅니다.' },
+          { id: 8, hanja: '兄', hun: '형', eum: '형', key: '8', color: '#0284c7', power: '맏형의 길잡이 발판', desc: '입(口) + 어진사람(儿). 동생을 이끄는 맏형의 빛 발판을 공중에 띄웁니다.' },
+          { id: 9, hanja: '弟', hun: '아우', eum: '제', key: '9', color: '#38bdf8', power: '아우의 경쾌한 2단 도약', desc: '차례대로 감은 끈 모양. 가벼운 발걸음으로 2단 연속 도약합니다.' },
+          { id: 10, hanja: '活', hun: '살다', eum: '활', key: '0', color: '#06b6d4', power: '생명의 물줄기 발사', desc: '물(氵) + 혀(舌). 맑은 샘물을 뿜어 메마르고 불타는 땅을 식힙니다.' },
+          { id: 11, hanja: '數', hun: '세다', eum: '수', key: '-', color: '#eab308', power: '숫자 구슬 연사', desc: '하나씩 차례로 헤아림. 빛나는 수리 구슬을 날려 암호 비석을 풉니다.' },
+          { id: 12, hanja: '姊', hun: '손위 누이', eum: '자', key: '=', color: '#f472b6', power: '누이의 비단 바람 활공', desc: '여자(女) + 차례(巿). 부드러운 비단 바람을 타고 넓은 협곡을 활공합니다.' },
+          { id: 13, hanja: '和', hun: '화목하다', eum: '화', key: 'Q', color: '#22c55e', power: '화합의 피리 음파', desc: '벼(禾) + 입(口). 조화로운 음파로 어긋난 다리 조각을 하나로 맞춥니다.' },
+          { id: 14, hanja: '妹', hun: '손아래 누이', eum: '매', key: 'W', color: '#fb7185', power: '여동생의 꽃잎 도약', desc: '여자(女) + 아닐 미(未). 꽃잎 바람을 타고 가볍게 뛰어오릅니다.' },
+          { id: 15, hanja: '事', hun: '일', eum: '사', key: 'E', color: '#d97706', power: '붓과 일처리 파동', desc: '손에 붓을 들고 일을 처리함. 봉인된 업무 석판의 빗장을 해제합니다.' },
+          { id: 16, hanja: '生', hun: '나다', eum: '생', key: 'R', color: '#16a34a', power: '새싹 덩굴 사다리', desc: '땅 위로 새싹이 돋아나는 모양. 푸른 덩굴 발판을 자라나게 합니다.' },
+          { id: 17, hanja: '寸', hun: '마디', eum: '촌', key: 'T', color: '#ef4444', power: '한 치 정밀 맥박탄', desc: '손목에서 한 치 떨어진 맥박 자리. 정밀한 붉은 기탄으로 표적 핵을 맞춥니다.' }
+        ]
+      }
+    };
+
+    // ==================== 2. 효과음 (Web Audio API) ====================
+    class SoundFX {
+      constructor() { this.ctx = null; }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      }
+      playTone(freq, type = 'sine', duration = 0.15, vol = 0.12, slideTo = null) {
+        try {
+          this.init();
+          if (!this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + duration);
+        } catch (e) {}
+      }
+      jump() { this.playTone(320, 'triangle', 0.16, 0.14, 580); }
+      pickup() {
+        this.playTone(523, 'sine', 0.12, 0.15, 784);
+        setTimeout(() => this.playTone(784, 'sine', 0.18, 0.15, 1046), 70);
+      }
+      skill() { this.playTone(440, 'sawtooth', 0.18, 0.1, 880); }
+      solve() {
+        this.playTone(587, 'triangle', 0.15, 0.15, 880);
+        setTimeout(() => this.playTone(880, 'triangle', 0.25, 0.15, 1174), 90);
+      }
+      hurt() { this.playTone(190, 'sawtooth', 0.28, 0.18, 75); }
+      switchTalisman(id) { this.playTone(380 + (id % 10) * 35, 'sine', 0.08, 0.09); }
+    }
+    const sound = new SoundFX();
+
+    // ==================== 3. 게임 상태 및 물리 상수 ====================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const GROUND_Y = 420;
+    const GRAVITY = 0.56;
+    const JUMP_FORCE = -10.8;
+
+    const state = {
+      lessonId: 4,
+      started: false,
+      unlocked: new Set(),
+      activeId: null,
+      inExamZone: false,
+      checkpoint: { x: 110, y: 370 },
+      level: null,
+      projectiles: [],
+      particles: [],
+      visualEffects: [],
+      cameraX: 0,
+      toastTimer: null,
+      timeFreezeTimer: 0,
+      nightMode: false,
+      windPushTimer: 0
+    };
+
+    const player = {
+      x: 110,
+      y: GROUND_Y - 40,
+      w: 28,
+      h: 40,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      onGround: false,
+      jumpsUsed: 0,
+      walkFrame: 0,
+      stoneFormTimer: 0,
+      invulnTimer: 0,
+      dashTimer: 0,
+      dashType: null,
+      shieldCharges: 0
+    };
+
+    const keys = { left: false, right: false, up: false };
+
+    function getTalismanById(id) {
+      return LESSONS[state.lessonId].talismans.find(t => t.id === id) || null;
+    }
+
+    function getActiveTalisman() {
+      return state.activeId ? getTalismanById(state.activeId) : null;
+    }
+
+    function isExamBlindMode() {
+      return state.inExamZone;
+    }
+
+    // ==================== 4. 단원별 입체 점프맵 & 독창적 기믹 빌더 ====================
+    function buildLevelForLesson(lessonId) {
+      const talismans = LESSONS[lessonId].talismans;
+      const pickups = [];
+      const gates = [];
+      const bridges = [];
+      const platforms = [];
+      const hazards = [];
+      const hintZones = [];
+      const signs = [];
+
+      let curX = 280;
+      const SPACING = 470; // 입체 점프맵 구성을 위한 넓은 부적 간격
+
+      signs.push({ x: 170, y: GROUND_Y, line1: '◀ 수련 시작', line2: '연습 점프맵 ▶', style: 'practice' });
+
+      // 각 한자별 입체 점프맵 지형 & 고유 메커니즘 생성 헬퍼
+      function addHanjaChallenge(t, x, isExam, stepIdx = 0) {
+        const h = t.hanja;
+        const clueMap = {
+          '山': '바위 변신 · 가시밭 돌파', '火': '불꽃으로 빙벽 녹이기', '水': '물줄기로 불길 진화', '木': '거목 자라기 · 고지대 등반',
+          '金': '황금 검기로 봉인 절단', '土': '흙다리 축조 · 진흙 메우기', '日': '태양 광선 · 어둠 걷기', '月': '달빛 공명 · 월광석 해제',
+          '目': '천리안 · 투명 다리 투시', '耳': '청음 파동 · 종소리 공명', '口': '진언 외침 · 비석 파쇄', '手': '기운의 손 · 거석 밀어내기',
+          '足': '경공 2단 도약 협곡', '鳥': '날개 활공 바람 협곡', '牛': '황소 돌진 거석 파쇄',
+          '一': '1칸 외나무다리 소환', '二': '2단 디딤판 계단 오르기', '三': '3단 구름 계단 오르기', '四': '4중 방패 · 탄막 방어',
+          '五': '5연타 기공탄 (내구도 5)', '六': '6칸 냉기 결정 · 용암 결빙', '七': '7연참 검기 (7겹 덩굴)', '九': '공중 9단 구름 연속 도약',
+          '百': '100근 괴력 충격파 격파', '萬': '1만 잎 회오리 폭풍 제압', '億': '1억 초 시간 정지 · 함정 고정', '兆': '1조 볼트 하늘 낙뢰 파괴',
+          '上': '상승 회오리 기류 승천', '下': '공중 지면 내려찍기 격파', '左': '왼쪽으로 이동 발판 당기기', '右': '오른쪽으로 이동 발판 밀기',
+          '休': '나무 그늘 결계 · 열풍 버티기', '林': '쌍나무 덩굴 다리 연결', '好': '사랑의 온기 · 맹수 달래기', '明': '일월 광명 · 밤/낮 세계 전환',
+          '炎': '이중 화염 · 만년설 빙벽 용해', '名': '진명 호명 · 이름패 석상 각성', '鳴': '새울음 메아리 · 공명종 울리기', '男': '밭갈이 괴력 돌진 · 바위 치우기',
+          '女': '비단 소매 바람 활공 횡단', '子': '어린이 경쾌한 2단 도약', '夕': '초저녁 별빛 징검다리 소환', '田': '4칸 밭고랑 순차 경작 다리',
+          '刀': '칼날로 대나무 베어 다리 만들기', '心': '심장 고동 공명 · 결계 해제',
+          '江': '강물 수위 상승 · 부력 승천', '河': '황하 뗏목 다리 띄우기', '海': '해일 물보라 · 대화재 진화', '洋': '대양 물기둥 급상승 등반',
+          '雲': '뭉게구름 5단 공중 도약', '霜': '하얀 서리 · 간헐천 용암 결빙', '問': '질문 음파 · 반사 벽 타격', '聞': '귀 기울여 원거리 종소리 포착',
+          '工': '장인의 정교한 돌다리 축조', '可': '붉은 허가 도장 인장 찍기', '每': '3연속 광탄 · 다중 표적 격파', '云': '고대 전언 울림 비석 해제',
+          '相': '자세히 살펴 투명 다리 투시', '露': '새벽 이슬 · 독안개 구름 정화',
+          '家': '기와지붕 결계 · 주기적 돌풍 방어', '父': '회전 돌도끼 투척 · 거석 파쇄', '族': '겨레 깃발 다리 펼쳐 건너기', '母': '자애로운 온기 · 산짐승 진정',
+          '夫': '상투 장정 돌진 · 중석 격파', '祖': '조상 제단 발판 깨워 등반', '婦': '빗자루 회오리 · 먼지 폭풍 제거', '兄': '맏형의 길잡이 빛 발판 소환',
+          '弟': '아우의 경쾌한 2단 도약', '活': '생명의 샘물 · 메마른 불길 진화', '數': '수리 구슬 연사 (카운트 4)', '姊': '누이의 비단 바람 활공 횡단',
+          '和': '화합 피리 음파 · 어긋난 다리 정렬', '妹': '여동생 꽃잎 2단 도약', '事': '붓과 일처리 · 봉인 빗장 해제', '生': '새싹 줄기 엘리베이터 탑승',
+          '寸': '한 치 정밀 맥박탄 · 이동 표적 명중'
+        };
+        const clue = clueMap[h] || '알맞은 도술 발동';
+
+        // 구간마다 변화하는 계단형·공중 점프맵 지형 추가
+        const pattern = stepIdx % 4;
+        let pickupY = GROUND_Y - 38;
+        if (pattern === 1) {
+          platforms.push({ x: x - 185, y: GROUND_Y - 68, w: 68, h: 14, solidWall: false });
+          platforms.push({ x: x - 115, y: GROUND_Y - 128, w: 76, h: 14, solidWall: false });
+          pickupY = GROUND_Y - 166;
+        } else if (pattern === 2) {
+          platforms.push({ x: x - 195, y: GROUND_Y - 75, w: 64, h: 14, solidWall: false });
+          platforms.push({ x: x - 105, y: GROUND_Y - 52, w: 74, h: 14, solidWall: false });
+          pickupY = GROUND_Y - 90;
+        } else if (pattern === 3) {
+          platforms.push({ x: x - 175, y: GROUND_Y - 56, w: 115, h: 56, solidWall: true });
+          pickupY = GROUND_Y - 94;
+        }
+
+        if (!isExam) {
+          pickups.push({ x: x - 95, y: pickupY, id: t.id, collected: false });
+          hintZones.push({
+            x1: x - 220, x2: x + 220,
+            title: `연습 · ${t.hun} ${t.eum} (${h}) [${t.key}]`,
+            desc: `${t.power} — 발판을 뛰어올라 부적을 얻고 [Z]로 기믹을 해결하세요!`
+          });
+        } else {
+          hintZones.push({
+            x1: x - 220, x2: x + 220,
+            title: `실전 시험 · 비공개 한자 관문`,
+            desc: `힌트: "${t.desc.split('.')[0]}." — 뜻·음을 떠올려 알맞은 부적으로 [Z]를 누르세요!`
+          });
+        }
+
+        // 단원별 차별화된 독창적 장애물 & 상호작용 기믹 배치
+        if (['山'].includes(h)) {
+          hazards.push({ x: x, y: GROUND_Y - 16, w: 155, h: 16, type: 'spikes', reqHanja: h, clue });
+        } else if (['水', '海', '雨', '活'].includes(h)) {
+          hazards.push({ x: x, y: GROUND_Y - 14, w: 155, h: 14, type: 'fire', reqHanja: h, clue, extinguished: false });
+        } else if (['六', '霜'].includes(h)) {
+          hazards.push({ x: x, y: GROUND_Y - 14, w: 165, h: 14, type: 'lava', reqHanja: h, clue, frozen: false });
+        } else if (['土', '田'].includes(h)) {
+          // 田은 4번 시전해 4칸 밭고랑을 순차적으로 메우는 기믹
+          hazards.push({
+            x: x, y: GROUND_Y - 12, w: 168, h: 12, type: 'mud', reqHanja: h, clue,
+            bridged: false, maxSteps: h === '田' ? 4 : 1, curSteps: 0
+          });
+        } else if (['生', '江'].includes(h)) {
+          // 生(새싹 줄기 엘리베이터) & 江(강물 수위 상승 부력) — 실시간 상승하는 리프트 기믹
+          const cliffH = 180;
+          platforms.push({ x: x + 95, y: GROUND_Y - cliffH, w: 110, h: cliffH, solidWall: true });
+          bridges.push({
+            x: x - 15, y: GROUND_Y - 16, w: 96, h: 16,
+            reqHanja: h, clue, active: false, kind: h === '生' ? 'elevator_vine' : 'water_rise',
+            baseY: GROUND_Y - 16, targetY: GROUND_Y - cliffH
+          });
+        } else if (['左', '右'].includes(h)) {
+          // 左/右 방향 조종 이동 발판 기믹 (협곡 위 발판을 왼쪽/오른쪽으로 이동시켜 건너감)
+          hazards.push({ x: x - 15, y: GROUND_Y - 6, w: 230, h: 40, type: 'chasm', reqHanja: h, clue });
+          bridges.push({
+            x: h === '左' ? x + 130 : x - 10,
+            y: GROUND_Y - 12, w: 85, h: 16,
+            reqHanja: h, clue, active: true, kind: 'dir_mover',
+            minX: x - 15, maxX: x + 130
+          });
+        } else if (['億'].includes(h)) {
+          // 1억 초 시간 정지: 왕복 고속 이동 발판을 정지시켜 탑승
+          hazards.push({ x: x - 15, y: GROUND_Y - 6, w: 230, h: 40, type: 'chasm', reqHanja: h, clue });
+          bridges.push({
+            x: x + 40, y: GROUND_Y - 14, w: 80, h: 16,
+            reqHanja: h, clue, active: true, kind: 'time_shuttle',
+            minX: x - 10, maxX: x + 135, dir: 1, frozen: false
+          });
+        } else if (['明'].includes(h)) {
+          // 일월 광명: 밤/낮 전환으로 유령 발판 실체화
+          hazards.push({ x: x - 15, y: GROUND_Y - 6, w: 225, h: 40, type: 'chasm', reqHanja: h, clue });
+          bridges.push({
+            x: x - 15, y: GROUND_Y - 8, w: 225, h: 16,
+            reqHanja: h, clue, active: false, kind: 'astral_bridge'
+          });
+        } else if (['木', '二', '三', '上', '洋', '祖', '兄'].includes(h)) {
+          const cliffH = 175;
+          platforms.push({ x: x + 55, y: GROUND_Y - 115, w: 65, h: 115, solidWall: true });
+          platforms.push({ x: x + 120, y: GROUND_Y - cliffH, w: 95, h: cliffH, solidWall: true });
+          bridges.push({
+            x: x - 35, y: GROUND_Y - 65, w: 80, h: 16,
+            reqHanja: h, clue, active: false, kind: 'step'
+          });
+        } else if (['一', '目', '林', '夕', '河', '工', '相', '族', '和'].includes(h)) {
+          hazards.push({ x: x - 15, y: GROUND_Y - 6, w: 225, h: 40, type: 'chasm', reqHanja: h, clue });
+          bridges.push({
+            x: x - 15, y: GROUND_Y - 8, w: 225, h: 16,
+            reqHanja: h, clue, active: false, kind: h === '目' || h === '相' ? 'invisible' : 'bridge'
+          });
+        } else if (['足', '九', '子', '雲', '弟', '妹'].includes(h)) {
+          hazards.push({ x: x - 10, y: GROUND_Y - 6, w: 245, h: 40, type: 'chasm', reqHanja: h, clue });
+        } else if (['鳥', '女', '姊'].includes(h)) {
+          platforms.push({ x: x - 55, y: GROUND_Y - 70, w: 45, h: 70, solidWall: true });
+          platforms.push({ x: x - 10, y: GROUND_Y - 135, w: 48, h: 135, solidWall: true });
+          hazards.push({ x: x + 38, y: GROUND_Y - 6, w: 220, h: 40, type: 'wind_chasm', reqHanja: h, clue });
+        } else if (['下'].includes(h)) {
+          gates.push({ x: x + 25, y: 0, w: 56, h: GROUND_Y, reqHanja: h, clue, open: false, style: 'floor_seal', hp: 1, maxHp: 1 });
+        } else {
+          // 다중 내구도 카운터(五=5, 七=7, 數=4, 每=3) 및 이동 표적(寸) 포함 관문
+          let style = 'seal';
+          let hp = 1;
+          let movingTarget = false;
+          if (['火', '炎'].includes(h)) style = 'ice';
+          else if (['手', '牛', '百', '男', '父', '夫'].includes(h)) style = 'boulder';
+          else if (['日', '露'].includes(h)) style = 'fog';
+          else if (['萬', '休', '家', '婦'].includes(h)) style = 'storm';
+          else if (['好', '母'].includes(h)) style = 'beast';
+          else if (['金', '七', '刀'].includes(h)) { style = 'bamboo'; if (h === '七') hp = 3; }
+          else if (['耳', '口', '鳴', '問', '聞', '云', '心'].includes(h)) style = 'bell';
+          else if (['兆', '五', '每', '數', '寸'].includes(h)) {
+            style = 'target_rock';
+            if (h === '五') hp = 5;
+            else if (h === '數') hp = 4;
+            else if (h === '每') hp = 3;
+            else if (h === '寸') movingTarget = true;
+          }
+
+          gates.push({
+            x: x + 25, y: 0, w: 56, h: GROUND_Y,
+            reqHanja: h, clue, open: false, style,
+            hp, maxHp: hp, movingTarget, targetOffsetY: 0
+          });
+        }
+      }
+
+      // 1) 전반부: 연습 구간 (모든 한자를 입체 점프맵과 함께 순서대로 연습)
+      talismans.forEach((t, idx) => {
+        addHanjaChallenge(t, curX, false, idx);
+        curX += SPACING;
+      });
+
+      // 2) 연습 구간 <-> 실전 구간 경계 문루
+      const examStartX = curX + 90;
+      signs.push({
+        x: examStartX, y: GROUND_Y,
+        line1: '★ 실전 시험장 (試) ★',
+        line2: '뜻·음 비공개 · 한자만 보고 돌파!',
+        style: 'exam_gate'
+      });
+
+      curX = examStartX + 350;
+
+      // 3) 후반부: 실전 시험 구간 (단원 핵심 한자 7개를 입체 점프맵으로 출제, 훈·음 비공개)
+      const examIndices = [0, 2, 4, 6, 9, 12, talismans.length - 1]
+        .filter((v, i, a) => v < talismans.length && a.indexOf(v) === i);
+
+      examIndices.forEach((idx, step) => {
+        addHanjaChallenge(talismans[idx], curX, true, step + 1);
+        curX += SPACING + 50;
+      });
+
+      const goalX = curX + 120;
+      signs.push({ x: goalX, y: GROUND_Y, line1: '合 格 門', line2: '단원 수련 완료 사당', style: 'goal' });
+
+      return {
+        lessonId,
+        examStartX,
+        goalX,
+        pickups,
+        gates,
+        bridges,
+        platforms,
+        hazards,
+        hintZones,
+        signs
+      };
+    }
+
+    // ==================== 5. 한자 도술 발동 (명시적 Z/X/클릭 시전 & 액션/이펙트) ====================
+    function triggerActiveSkill() {
+      if (!state.started || !state.level) return;
+      const t = getActiveTalisman();
+      if (!t) {
+        showToast('먼저 하단에서 한자 부적을 선택하세요!');
+        return;
+      }
+      const h = t.hanja;
+      sound.skill();
+
+      // 1) 자가 변신 / 액션 이동형 능력
+      if (h === '山') {
+        player.stoneFormTimer = 240;
+        spawnVisualEffect('stone_aura', player.x + player.w / 2, player.y + player.h / 2, t.color, h);
+        showToast(isExamBlindMode() ? `[${h}] 도술 발동!` : '뫼 산(山): 단단한 바위 몸 변신! 가시밭을 건널 수 있습니다.');
+      } else if (['牛', '男', '夫'].includes(h)) {
+        // 황소 돌진 & 장정 돌진 액션: 전방으로 고속 돌진하며 거석 충돌 시 격파
+        player.dashTimer = 22;
+        player.dashType = h;
+        player.vx = player.facing * 14.5;
+        player.vy = Math.min(player.vy, 0);
+        spawnVisualEffect('bull_charge', player.x + player.w / 2, player.y + player.h / 2, t.color, h);
+        showToast(isExamBlindMode() ? `[${h}] 돌진 발동!` : `${t.hun} ${t.eum}(${h}): 힘차게 앞으로 돌진해 거석을 부숩니다!`);
+      } else if (['足', '九', '子', '雲', '弟', '妹'].includes(h)) {
+        const maxJumps = h === '九' ? 9 : (h === '雲' ? 5 : 2);
+        if (player.jumpsUsed < maxJumps) {
+          player.vy = JUMP_FORCE * (h === '妹' ? 1.12 : 1.05);
+          player.onGround = false;
+          player.jumpsUsed++;
+          spawnVisualEffect(h === '九' || h === '雲' ? 'cloud_step' : (h === '妹' ? 'heart_wave' : 'double_jump'), player.x + player.w / 2, player.y + player.h, t.color, h);
+        }
+      } else if (['鳥', '女', '姊'].includes(h)) {
+        // 날개·비단 상승 활공 액션
+        player.vy = -6.8;
+        player.onGround = false;
+        keys.up = true;
+        spawnVisualEffect('glide_wing', player.x + player.w / 2, player.y + player.h / 2, t.color, h);
+      } else if (['上', '洋'].includes(h)) {
+        // 상승 회오리 / 대양 물기둥으로 수직 급상승
+        player.vy = -14.8;
+        player.onGround = false;
+        spawnVisualEffect('updraft_pillar', player.x + player.w / 2, GROUND_Y, t.color, h);
+      } else if (h === '下') {
+        // 공중에서 지면으로 급강하 내려찍기
+        player.vy = 16;
+        spawnVisualEffect('ground_slam', player.x + player.w / 2, GROUND_Y, t.color, h);
+      } else if (h === '四') {
+        player.shieldCharges = 4;
+        spawnVisualEffect('shield_4', player.x + player.w / 2, player.y + player.h / 2, t.color, h);
+      }
+
+      // 2) 투사체 발사형 도술 (한자별 고유 모양)
+      let projType = 'orb';
+      if (['父'].includes(h)) projType = 'axe';
+      else if (['火', '炎'].includes(h)) projType = 'fireball';
+      else if (['水', '江', '河', '海', '洋', '活', '雨', '霜', '露'].includes(h)) projType = 'water';
+      else if (['金', '刀', '七'].includes(h)) projType = 'slash';
+      else if (['婦', '休', '萬'].includes(h)) projType = 'wind';
+      else if (['手', '百', '男', '夫', '牛'].includes(h)) projType = 'palm';
+      else if (['耳', '口', '鳴', '問', '聞', '云', '心', '和'].includes(h)) projType = 'sonic';
+
+      state.projectiles.push({
+        x: player.x + (player.facing > 0 ? player.w : -12),
+        y: player.y + player.h / 2 - 4,
+        vx: player.facing * 9.5,
+        life: 32,
+        color: t.color,
+        hanja: h,
+        kind: projType
+      });
+
+      // 특수 화면 연출 이펙트 트리거
+      if (h === '家') spawnVisualEffect('house_roof', player.x + player.w / 2, player.y + 10, t.color, h);
+      else if (h === '兆') spawnVisualEffect('lightning_bolt', player.x + player.facing * 90, GROUND_Y, t.color, h);
+      else if (h === '億') spawnVisualEffect('time_clock', player.x + player.facing * 90, GROUND_Y - 85, t.color, h);
+      else if (['母', '好', '心'].includes(h)) spawnVisualEffect('heart_wave', player.x + player.w / 2, player.y - 10, t.color, h);
+      else if (['日', '明', '露'].includes(h)) spawnVisualEffect('sun_flash', player.x + player.w / 2, player.y, t.color, h);
+      else if (['木', '林', '生'].includes(h)) spawnVisualEffect('tree_sprout', player.x + player.facing * 75, GROUND_Y, t.color, h);
+      else if (h === '族') spawnVisualEffect('banner_flag', player.x + player.facing * 75, GROUND_Y, t.color, h);
+
+      // 3) 정답 한자 전용 관문 / 다리 / 함정 해제 판정 (다중 내구도 · 방향 이동 · 리프트 · 경작 기믹 반영)
+      let solvedAny = false;
+      let progressMsg = null;
+
+      // 세로 관문 해제 (gates)
+      state.level.gates.forEach(g => {
+        if (!g.open && g.reqHanja === h) {
+          const dist = Math.abs((g.x + g.w / 2) - (player.x + player.w / 2));
+          if (dist < 230) {
+            if (g.hp && g.hp > 1) {
+              g.hp--;
+              spawnBurst(g.x + g.w / 2, GROUND_Y - 90, t.color, 14);
+              progressMsg = isExamBlindMode() ? `[${h}] 명중! 남은 봉인: ${g.hp}` : `${t.hun} ${t.eum}(${h}) 타격! (남은 내구도: ${g.hp})`;
+            } else {
+              g.hp = 0;
+              g.open = true;
+              solvedAny = true;
+              spawnBurst(g.x + g.w / 2, GROUND_Y - 90, t.color, 30);
+            }
+          }
+        }
+      });
+
+      // 다리 / 디딤판 / 방향 이동 발판 / 리프트 활성화 (bridges)
+      state.level.bridges.forEach(b => {
+        if (b.reqHanja === h) {
+          const dist = Math.abs((b.x + b.w / 2) - (player.x + player.w / 2));
+          if (dist < 260) {
+            if (b.kind === 'dir_mover') {
+              // 左/右 키로 발판을 좌우로 이동
+              const shift = h === '左' ? -55 : 55;
+              b.x = Math.max(b.minX, Math.min(b.maxX, b.x + shift));
+              spawnBurst(b.x + b.w / 2, b.y, t.color, 12);
+              progressMsg = isExamBlindMode() ? `[${h}] 발판 이동!` : `${t.hun} ${t.eum}(${h}): 발판을 ${h === '左' ? '왼쪽' : '오른쪽'}으로 이동했습니다!`;
+            } else if (b.kind === 'time_shuttle' && !b.frozen) {
+              b.frozen = true;
+              solvedAny = true;
+              spawnBurst(b.x + b.w / 2, b.y, '#818cf8', 24);
+            } else if (!b.active) {
+              b.active = true;
+              solvedAny = true;
+              spawnBurst(b.x + b.w / 2, b.y, t.color, 24);
+            }
+          }
+        }
+      });
+
+      // 불길 / 용암 / 진흙(4칸 밭고랑 포함) 함정 해제 (hazards)
+      state.level.hazards.forEach(hz => {
+        if (hz.reqHanja === h) {
+          const dist = Math.abs((hz.x + hz.w / 2) - (player.x + player.w / 2));
+          if (dist < 220) {
+            if (hz.type === 'fire' && !hz.extinguished) {
+              hz.extinguished = true;
+              solvedAny = true;
+              spawnBurst(hz.x + hz.w / 2, hz.y, '#38bdf8', 24);
+            } else if (hz.type === 'lava' && !hz.frozen) {
+              hz.frozen = true;
+              solvedAny = true;
+              spawnBurst(hz.x + hz.w / 2, hz.y, '#bae6fd', 24);
+            } else if (hz.type === 'mud' && !hz.bridged) {
+              hz.curSteps = (hz.curSteps || 0) + 1;
+              if (hz.curSteps >= (hz.maxSteps || 1)) {
+                hz.bridged = true;
+                solvedAny = true;
+                spawnBurst(hz.x + hz.w / 2, hz.y, '#84cc16', 26);
+              } else {
+                spawnBurst(hz.x + (hz.w / hz.maxSteps) * hz.curSteps, hz.y, '#84cc16', 12);
+                progressMsg = isExamBlindMode() ? `[${h}] 밭고랑 경작 (${hz.curSteps}/${hz.maxSteps})` : `밭 전(田): 밭둑 연결 중 (${hz.curSteps}/${hz.maxSteps}칸)`;
+              }
+            }
+          }
+        }
+      });
+
+      if (solvedAny) {
+        sound.solve();
+        showToast(isExamBlindMode() ? `정답! [${h}] 기믹을 해결했습니다!` : `${t.hun} ${t.eum}(${h}) 도술 성공!`);
+      } else if (progressMsg) {
+        sound.switchTalisman(t.id);
+        showToast(progressMsg);
+      }
+    }
+
+    function spawnBurst(x, y, color, count = 16) {
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 2 + Math.random() * 5;
+        state.particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 1.5,
+          life: 28 + Math.random() * 14,
+          color,
+          size: 3 + Math.random() * 4
+        });
+      }
+    }
+
+    function spawnVisualEffect(kind, x, y, color, hanja) {
+      state.visualEffects.push({ kind, x, y, color, hanja, life: 36, maxLife: 36 });
+    }
+
+    // ==================== 6. 물리 & 충돌 업데이트 ====================
+    function update() {
+      if (!state.started || !state.level) return;
+      const lvl = state.level;
+
+      // 실전 구간 진입 시 뜻·음 자동 비공개 전환
+      const nowInExam = player.x >= lvl.examStartX;
+      if (nowInExam !== state.inExamZone) {
+        state.inExamZone = nowInExam;
+        renderTalismanBar();
+        if (state.activeId) selectTalisman(state.activeId, true);
+        if (nowInExam) {
+          showToast('★ 실전 시험 구간 진입! 이제부터 뜻과 음이 가려집니다! ★');
+        }
+      }
+
+      // 타이머 감소
+      if (player.stoneFormTimer > 0) player.stoneFormTimer--;
+      if (player.invulnTimer > 0) player.invulnTimer--;
+      if (player.dashTimer > 0) {
+        player.dashTimer--;
+        player.vx = player.facing * 14.5;
+        if (player.dashTimer % 3 === 0) {
+          spawnBurst(player.x + player.w / 2, player.y + player.h - 6, '#fbbf24', 4);
+        }
+      }
+
+      // 좌우 이동 (돌진 중에는 돌진 속도 유지)
+      const speed = player.stoneFormTimer > 0 ? 3.5 : 4.7;
+      if (player.dashTimer <= 0) {
+        if (keys.left) {
+          player.vx = -speed;
+          player.facing = -1;
+          player.walkFrame += 0.25;
+        } else if (keys.right) {
+          player.vx = speed;
+          player.facing = 1;
+          player.walkFrame += 0.25;
+        } else {
+          player.vx *= 0.72;
+          if (Math.abs(player.vx) < 0.2) player.vx = 0;
+        }
+      }
+
+      // 활공 감속 (鳥, 女, 姊 장착 시 공중에서 점프키 유지)
+      const activeT = getActiveTalisman();
+      const isGliding = activeT && ['鳥', '女', '姊'].includes(activeT.hanja) && !player.onGround && keys.up && player.vy > 0;
+      if (isGliding) {
+        player.vy = Math.min(player.vy, 1.35);
+      } else {
+        player.vy += GRAVITY;
+      }
+
+      // X축 이동 및 벽/관문 충돌
+      player.x += player.vx;
+      if (player.x < 20) player.x = 20;
+
+      // 닫힌 세로 관문 충돌 (황소·장정 돌진 중일 때 해당 거석 관문은 몸통 박치기로 즉각 파쇄!)
+      lvl.gates.forEach(g => {
+        if (!g.open && rectsOverlap(player.x, player.y, player.w, player.h, g.x, g.y, g.w, g.h)) {
+          if (player.dashTimer > 0 && g.reqHanja === player.dashType) {
+            g.open = true;
+            sound.solve();
+            spawnBurst(g.x + g.w / 2, GROUND_Y - 80, '#f59e0b', 34);
+            showToast(isExamBlindMode() ? `정답! [${g.reqHanja}] 돌진 격파!` : `${g.reqHanja} 돌진으로 거석을 산산조각 냈습니다!`);
+          } else {
+            if (player.vx > 0) player.x = g.x - player.w;
+            else if (player.vx < 0) player.x = g.x + g.w;
+            player.vx = 0;
+          }
+        }
+      });
+
+      // 입체 절벽 옆면 충돌 (solidWall)
+      lvl.platforms.forEach(p => {
+        if (p.solidWall && rectsOverlap(player.x, player.y + 4, player.w, player.h - 8, p.x, p.y, p.w, p.h)) {
+          if (player.vx > 0) player.x = p.x - player.w;
+          else if (player.vx < 0) player.x = p.x + p.w;
+          player.vx = 0;
+        }
+      });
+
+      // Y축 이동 및 바닥/발판 착지
+      const prevY = player.y;
+      player.y += player.vy;
+      player.onGround = false;
+
+      // 협곡 위인지 판별
+      const overChasm = lvl.hazards.some(hz =>
+        (hz.type === 'chasm' || hz.type === 'wind_chasm') &&
+        player.x + player.w * 0.6 > hz.x &&
+        player.x + player.w * 0.4 < hz.x + hz.w
+      );
+
+      // 활성화 이후 움직이는 특수 발판(생장 줄기 엘리베이터, 수위 상승 부력, 시간 왕복 발판) 업데이트
+      lvl.bridges.forEach(b => {
+        if (b.active && (b.kind === 'elevator_vine' || b.kind === 'water_rise')) {
+          if (b.y > b.targetY) {
+            const dy = Math.min(2.2, b.y - b.targetY);
+            b.y -= dy;
+            // 플레이어가 위에 서 있으면 함께 태워 올림
+            if (player.onGround && Math.abs((player.y + player.h) - (b.y + dy)) < 8 &&
+                player.x + player.w > b.x && player.x < b.x + b.w) {
+              player.y -= dy;
+            }
+          }
+        } else if (b.kind === 'time_shuttle' && !b.frozen) {
+          const prevBx = b.x;
+          b.x += b.dir * 3.4;
+          if (b.x <= b.minX) { b.x = b.minX; b.dir = 1; }
+          if (b.x >= b.maxX) { b.x = b.maxX; b.dir = -1; }
+          if (player.onGround && Math.abs((player.y + player.h) - b.y) < 8 &&
+              player.x + player.w > prevBx && player.x < prevBx + b.w) {
+            player.x += (b.x - prevBx);
+          }
+        }
+      });
+
+      // 활성화된 다리 위 착지
+      lvl.bridges.forEach(b => {
+        if (b.active && player.vy >= 0 && prevY + player.h <= b.y + 12 &&
+            rectsOverlap(player.x, player.y, player.w, player.h, b.x, b.y, b.w, b.h)) {
+          player.y = b.y - player.h;
+          player.vy = 0;
+          player.onGround = true;
+          player.jumpsUsed = 0;
+        }
+      });
+
+      // 발판/절벽 상단 착지
+      lvl.platforms.forEach(p => {
+        if (player.vy >= 0 && prevY + player.h <= p.y + 14 &&
+            rectsOverlap(player.x, player.y, player.w, player.h, p.x, p.y, p.w, p.h)) {
+          player.y = p.y - player.h;
+          player.vy = 0;
+          player.onGround = true;
+          player.jumpsUsed = 0;
+        }
+      });
+
+      if (!overChasm && player.y + player.h >= GROUND_Y) {
+        player.y = GROUND_Y - player.h;
+        player.vy = 0;
+        player.onGround = true;
+        player.jumpsUsed = 0;
+      }
+
+      // 협곡 추락 판정
+      if (player.y > GROUND_Y + 95) {
+        failAndRespawn('협곡 아래로 떨어졌습니다! 알맞은 한자 부적으로 다리를 만들거나 도약하세요.');
+        return;
+      }
+
+      // 함정 피격 판정
+      for (const hz of lvl.hazards) {
+        if (hz.type === 'chasm' || hz.type === 'wind_chasm') continue;
+        if (hz.type === 'fire' && hz.extinguished) continue;
+        if (hz.type === 'lava' && hz.frozen) continue;
+        if (hz.type === 'mud' && hz.bridged) continue;
+        if (hz.type === 'spikes' && player.stoneFormTimer > 0) continue;
+
+        if (rectsOverlap(player.x + 6, player.y + 6, player.w - 12, player.h - 6, hz.x + 6, hz.y, hz.w - 12, hz.h)) {
+          failAndRespawn('함정에 닿았습니다! 직전 체크포인트에서 다시 도전합니다.');
+          return;
+        }
+      }
+
+      // 부적 획득 및 체크포인트 갱신
+      lvl.pickups.forEach(pk => {
+        if (!pk.collected && rectsOverlap(player.x, player.y, player.w, player.h, pk.x - 18, pk.y - 18, 36, 36)) {
+          pk.collected = true;
+          state.unlocked.add(pk.id);
+          state.checkpoint = { x: pk.x - 20, y: GROUND_Y - player.h };
+          sound.pickup();
+          selectTalisman(pk.id, true);
+          updateCollectedUI();
+          const t = getTalismanById(pk.id);
+          spawnBurst(pk.x, pk.y, t.color, 20);
+          showToast(`새 부적 획득! [${t.hun} ${t.eum} (${t.hanja})] — [${t.key}]키`);
+        }
+      });
+
+      // 실전 구간 진입 시 체크포인트 갱신
+      if (player.x >= lvl.examStartX && state.checkpoint.x < lvl.examStartX) {
+        state.checkpoint = { x: lvl.examStartX + 40, y: GROUND_Y - player.h };
+      }
+
+      // 힌트 배너 업데이트
+      const hz = lvl.hintZones.find(z => player.x >= z.x1 && player.x <= z.x2);
+      if (hz) {
+        setHintBanner(hz.title, hz.desc);
+      } else if (state.inExamZone) {
+        setHintBanner('★ 실전 시험 구간 (試) ★', '뜻과 음이 가려졌습니다! 한자 모양과 관문 힌트를 보고 돌파하세요.');
+      }
+
+      // 골인 사당 도달 확인
+      if (player.x + player.w >= lvl.goalX) {
+        state.started = false;
+        sound.solve();
+        document.getElementById('win-title').textContent = `${LESSONS[state.lessonId].title} 합격!`;
+        document.getElementById('win-overlay').classList.remove('hidden');
+      }
+
+      // 투사체 업데이트
+      state.projectiles.forEach(p => {
+        p.x += p.vx;
+        p.life--;
+      });
+      state.projectiles = state.projectiles.filter(p => p.life > 0);
+
+      // 파티클 & 이펙트 업데이트
+      state.particles.forEach(pt => {
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vy += 0.18;
+        pt.life--;
+      });
+      state.particles = state.particles.filter(pt => pt.life > 0);
+
+      state.visualEffects.forEach(ef => ef.life--);
+      state.visualEffects = state.visualEffects.filter(ef => ef.life > 0);
+
+      // 카메라 추적
+      const targetCam = Math.max(0, player.x - canvas.width * 0.34);
+      state.cameraX += (targetCam - state.cameraX) * 0.12;
+    }
+
+    function failAndRespawn(msg) {
+      sound.hurt();
+      spawnBurst(player.x + player.w / 2, player.y + player.h / 2, '#ef4444', 22);
+      player.x = state.checkpoint.x;
+      player.y = state.checkpoint.y;
+      player.vx = 0;
+      player.vy = 0;
+      player.stoneFormTimer = 0;
+      showToast(msg);
+    }
+
+    function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+      return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+    }
+
+    // ==================== 7. 화면 렌더링 ====================
+    function render() {
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      if (!state.level) return;
+      const lvl = state.level;
+      const camX = state.cameraX;
+      const blind = isExamBlindMode();
+
+      // 배경 그라데이션 (연습 구간: 따뜻한 황혼 / 실전 구간: 신비로운 남빛 밤하늘)
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+      if (blind) {
+        skyGrad.addColorStop(0, '#0f172a');
+        skyGrad.addColorStop(1, '#1e1b4b');
+      } else {
+        skyGrad.addColorStop(0, '#292524');
+        skyGrad.addColorStop(1, '#44403c');
+      }
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // 원경 산맥 실루엣
+      ctx.fillStyle = blind ? '#1e293b' : '#1c1917';
+      for (let i = -1; i < 12; i++) {
+        const mx = i * 340 - (camX * 0.25) % 340;
+        ctx.beginPath();
+        ctx.moveTo(mx, GROUND_Y);
+        ctx.lineTo(mx + 170, GROUND_Y - 140);
+        ctx.lineTo(mx + 340, GROUND_Y);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.save();
+      ctx.translate(-camX, 0);
+
+      // 지면 렌더링 (연습 구간 vs 실전 구간 색상 구분)
+      const worldEnd = lvl.goalX + 500;
+      // 연습 구간 지면
+      ctx.fillStyle = '#57534e';
+      ctx.fillRect(0, GROUND_Y, lvl.examStartX, H - GROUND_Y);
+      ctx.fillStyle = '#78716c';
+      ctx.fillRect(0, GROUND_Y, lvl.examStartX, 8);
+
+      // 실전 시험 구간 지면 (남색 석조 + 황금 테두리)
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(lvl.examStartX, GROUND_Y, worldEnd - lvl.examStartX, H - GROUND_Y);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(lvl.examStartX, GROUND_Y, worldEnd - lvl.examStartX, 8);
+
+      // 협곡 구멍 파내기 (한글 힌트만 표시)
+      lvl.hazards.forEach(hz => {
+        if (hz.type === 'chasm' || hz.type === 'wind_chasm') {
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(hz.x, GROUND_Y, hz.w, H - GROUND_Y);
+          if (hz.type === 'wind_chasm') {
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
+            ctx.lineWidth = 2;
+            for (let wy = 0; wy < 3; wy++) {
+              const offset = ((Date.now() / 12 + wy * 50) % 140);
+              ctx.beginPath();
+              ctx.moveTo(hz.x + 20, GROUND_Y - 20 - offset);
+              ctx.quadraticCurveTo(hz.x + hz.w / 2, GROUND_Y - 35 - offset, hz.x + hz.w - 20, GROUND_Y - 20 - offset);
+              ctx.stroke();
+            }
+          }
+          ctx.fillStyle = '#fcd34d';
+          ctx.font = '800 12px "Noto Sans KR", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(hz.clue, hz.x + hz.w / 2, GROUND_Y + 26);
+        }
+      });
+
+      // 표지판 & 실전 시험장 붉은 문루
+      lvl.signs.forEach(sg => {
+        if (sg.style === 'exam_gate') {
+          ctx.fillStyle = '#991b1b';
+          ctx.fillRect(sg.x - 16, GROUND_Y - 210, 18, 210);
+          ctx.fillRect(sg.x + 88, GROUND_Y - 210, 18, 210);
+          ctx.fillStyle = '#b91c1c';
+          ctx.beginPath();
+          ctx.moveTo(sg.x - 42, GROUND_Y - 205);
+          ctx.lineTo(sg.x + 132, GROUND_Y - 205);
+          ctx.lineTo(sg.x + 114, GROUND_Y - 235);
+          ctx.lineTo(sg.x - 24, GROUND_Y - 235);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          ctx.fillStyle = '#fef08a';
+          ctx.font = '900 15px "Noto Sans KR", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(sg.line1, sg.x + 45, GROUND_Y - 215);
+          ctx.fillStyle = '#fde68a';
+          ctx.font = '700 11px "Noto Sans KR", sans-serif';
+          ctx.fillText(sg.line2, sg.x + 45, GROUND_Y - 186);
+        } else if (sg.style === 'goal') {
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(sg.x - 12, GROUND_Y - 160, 14, 160);
+          ctx.fillRect(sg.x + 78, GROUND_Y - 160, 14, 160);
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(sg.x - 24, GROUND_Y - 180, 128, 28);
+          ctx.fillStyle = '#1c1917';
+          ctx.font = '900 16px "Noto Serif KR", serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(sg.line1, sg.x + 40, GROUND_Y - 160);
+          ctx.fillStyle = '#fde68a';
+          ctx.font = '700 12px "Noto Sans KR", sans-serif';
+          ctx.fillText(sg.line2, sg.x + 40, GROUND_Y - 135);
+        } else {
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(sg.x - 4, GROUND_Y - 75, 8, 75);
+          ctx.fillStyle = '#fef3c7';
+          ctx.fillRect(sg.x - 58, GROUND_Y - 78, 116, 40);
+          ctx.strokeStyle = '#b45309';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(sg.x - 58, GROUND_Y - 78, 116, 40);
+          ctx.fillStyle = '#78350f';
+          ctx.font = '800 11px "Noto Sans KR", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(sg.line1, sg.x, GROUND_Y - 62);
+          ctx.fillText(sg.line2, sg.x, GROUND_Y - 46);
+        }
+      });
+
+      // 입체 계단·절벽 발판 렌더링 (platforms)
+      lvl.platforms.forEach(p => {
+        if (p.solidWall) {
+          ctx.fillStyle = blind ? '#334155' : '#57534e';
+          ctx.fillRect(p.x, p.y, p.w, p.h);
+          ctx.fillStyle = blind ? '#64748b' : '#78716c';
+          ctx.fillRect(p.x, p.y, p.w, 8);
+        } else {
+          ctx.fillStyle = '#b45309';
+          ctx.beginPath();
+          ctx.roundRect(p.x, p.y, p.w, p.h, 6);
+          ctx.fill();
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+      });
+
+      // 소환형 다리 및 디딤판 렌더링 (bridges - 엘리베이터/수위상승/왕복셔틀/좌우이동 포함)
+      lvl.bridges.forEach(b => {
+        if (b.active) {
+          if (b.kind === 'elevator_vine') {
+            ctx.fillStyle = '#15803d';
+            ctx.fillRect(b.x + b.w / 2 - 8, b.y, 16, GROUND_Y - b.y);
+            ctx.fillStyle = '#4ade80';
+            ctx.fillRect(b.x, b.y, b.w, b.h);
+          } else if (b.kind === 'water_rise') {
+            ctx.fillStyle = 'rgba(14, 165, 233, 0.45)';
+            ctx.fillRect(b.x, b.y, b.w, GROUND_Y - b.y);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(b.x, b.y, b.w, b.h);
+          } else if (b.kind === 'time_shuttle') {
+            ctx.fillStyle = b.frozen ? '#818cf8' : '#f43f5e';
+            ctx.fillRect(b.x, b.y, b.w, b.h);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '800 10px "Noto Sans KR", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(b.frozen ? '정지됨' : '고속이동', b.x + b.w / 2, b.y + 12);
+          } else if (b.kind === 'dir_mover') {
+            ctx.fillStyle = '#fb923c';
+            ctx.fillRect(b.x, b.y, b.w, b.h);
+            ctx.fillStyle = '#1c1917';
+            ctx.font = '900 11px "Noto Sans KR", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(b.reqHanja === '左' ? '◀ 좌이동' : '우이동 ▶', b.x + b.w / 2, b.y + 12);
+          } else {
+            ctx.fillStyle = b.kind === 'invisible' || b.kind === 'astral_bridge' ? 'rgba(56, 189, 248, 0.85)' : '#d97706';
+            ctx.fillRect(b.x, b.y, b.w, b.h);
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(b.x, b.y, b.w, b.h);
+          }
+        } else {
+          ctx.save();
+          ctx.setLineDash([6, 6]);
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.6)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+          ctx.fillStyle = '#fde68a';
+          ctx.font = '800 11px "Noto Sans KR", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(b.clue, b.x + b.w / 2, b.y - 6);
+          ctx.restore();
+        }
+      });
+
+      // 바닥 함정 렌더링 (hazards - 다채로운 그래픽 + 한글 힌트만 표시)
+      lvl.hazards.forEach(hz => {
+        if (hz.type === 'chasm' || hz.type === 'wind_chasm') return;
+        if (hz.type === 'spikes') {
+          ctx.fillStyle = '#e7e5e4';
+          for (let sx = hz.x; sx < hz.x + hz.w; sx += 14) {
+            ctx.beginPath();
+            ctx.moveTo(sx, hz.y + hz.h);
+            ctx.lineTo(sx + 7, hz.y - 4);
+            ctx.lineTo(sx + 14, hz.y + hz.h);
+            ctx.fill();
+          }
+        } else if (hz.type === 'fire') {
+          if (hz.extinguished) {
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(hz.x, hz.y + 4, hz.w, hz.h - 4);
+          } else {
+            for (let fx = hz.x; fx < hz.x + hz.w; fx += 16) {
+              const fh = 14 + Math.sin(Date.now() / 80 + fx) * 6;
+              ctx.fillStyle = '#ef4444';
+              ctx.beginPath();
+              ctx.moveTo(fx, hz.y + hz.h);
+              ctx.lineTo(fx + 8, hz.y + hz.h - fh);
+              ctx.lineTo(fx + 16, hz.y + hz.h);
+              ctx.fill();
+            }
+          }
+        } else if (hz.type === 'lava') {
+          ctx.fillStyle = hz.frozen ? '#bae6fd' : '#ea580c';
+          ctx.fillRect(hz.x, hz.y, hz.w, hz.h);
+          if (!hz.frozen) {
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(hz.x + 8, hz.y + 3, hz.w - 16, 4);
+          }
+        } else if (hz.type === 'mud') {
+          ctx.fillStyle = hz.bridged ? '#84cc16' : '#451a03';
+          ctx.fillRect(hz.x, hz.y, hz.w, hz.h);
+          if (!hz.bridged && (hz.maxSteps || 1) > 1 && (hz.curSteps || 0) > 0) {
+            ctx.fillStyle = '#84cc16';
+            ctx.fillRect(hz.x, hz.y, (hz.w / hz.maxSteps) * hz.curSteps, hz.h);
+          }
+        }
+        ctx.fillStyle = 'rgba(28, 25, 23, 0.85)';
+        ctx.fillRect(hz.x + hz.w / 2 - 58, hz.y - 28, 116, 18);
+        ctx.fillStyle = '#fef08a';
+        ctx.font = '800 11px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(hz.clue, hz.x + hz.w / 2, hz.y - 15);
+      });
+
+      // 정답 한자 전용 세로 관문 렌더링 (gates - 스타일별 고유 그래픽 + 한글 힌트만 표시)
+      lvl.gates.forEach(g => {
+        if (g.open) return;
+        const gx = g.x;
+        const gw = g.w;
+        const topY = GROUND_Y - 190;
+
+        if (g.style === 'ice') {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.78)';
+          ctx.fillRect(gx, topY, gw, 190);
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(gx, topY, gw, 190);
+          ctx.beginPath();
+          ctx.moveTo(gx + 8, topY + 25); ctx.lineTo(gx + gw - 8, topY + 75);
+          ctx.moveTo(gx + gw - 10, topY + 110); ctx.lineTo(gx + 10, topY + 165);
+          ctx.stroke();
+        } else if (g.style === 'boulder') {
+          ctx.fillStyle = '#57534e';
+          ctx.beginPath();
+          ctx.arc(gx + gw / 2, GROUND_Y - 38, 36, 0, Math.PI * 2);
+          ctx.arc(gx + gw / 2, GROUND_Y - 105, 32, 0, Math.PI * 2);
+          ctx.arc(gx + gw / 2, GROUND_Y - 162, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#a8a29e';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        } else if (g.style === 'bamboo') {
+          for (let bx = gx + 4; bx < gx + gw - 4; bx += 14) {
+            ctx.fillStyle = '#15803d';
+            ctx.fillRect(bx, topY, 10, 190);
+            ctx.fillStyle = '#86efac';
+            for (let by = topY + 35; by < GROUND_Y; by += 45) {
+              ctx.fillRect(bx - 1, by, 12, 3);
+            }
+          }
+        } else if (g.style === 'storm') {
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 3.5;
+          for (let sy = topY + 15; sy < GROUND_Y; sy += 22) {
+            const shift = Math.sin(Date.now() / 60 + sy) * 8;
+            ctx.beginPath();
+            ctx.ellipse(gx + gw / 2 + shift, sy, 26, 7, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else if (g.style === 'beast') {
+          ctx.fillStyle = '#701a75';
+          ctx.beginPath();
+          ctx.roundRect(gx + 4, GROUND_Y - 140, gw - 8, 140, 14);
+          ctx.fill();
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath();
+          ctx.arc(gx + 18, GROUND_Y - 105, 5, 0, Math.PI * 2);
+          ctx.arc(gx + gw - 18, GROUND_Y - 105, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.moveTo(gx + 16, GROUND_Y - 75); ctx.lineTo(gx + 21, GROUND_Y - 62); ctx.lineTo(gx + 26, GROUND_Y - 75);
+          ctx.moveTo(gx + gw - 26, GROUND_Y - 75); ctx.lineTo(gx + gw - 21, GROUND_Y - 62); ctx.lineTo(gx + gw - 16, GROUND_Y - 75);
+          ctx.fill();
+        } else if (g.style === 'bell') {
+          ctx.fillStyle = '#6b21a8';
+          ctx.beginPath();
+          ctx.arc(gx + gw / 2, GROUND_Y - 110, 26, Math.PI, 0);
+          ctx.lineTo(gx + gw - 2, GROUND_Y - 55);
+          ctx.lineTo(gx + 2, GROUND_Y - 55);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#e9d5ff';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        } else if (g.style === 'fog') {
+          ctx.fillStyle = 'rgba(30, 27, 75, 0.9)';
+          ctx.fillRect(gx, topY, gw, 190);
+          ctx.fillStyle = '#818cf8';
+          for (let cy = topY + 25; cy < GROUND_Y; cy += 40) {
+            ctx.beginPath();
+            ctx.arc(gx + gw / 2, cy, 24, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (g.style === 'gear') {
+          ctx.save();
+          ctx.translate(gx + gw / 2, GROUND_Y - 95);
+          ctx.rotate(Date.now() / 180);
+          ctx.strokeStyle = '#818cf8';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 28, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * 26, Math.sin(a) * 26);
+            ctx.lineTo(Math.cos(a) * 36, Math.sin(a) * 36);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else if (g.style === 'target_rock') {
+          const oscY = g.movingTarget ? Math.sin(Date.now() / 220) * 45 : 0;
+          ctx.fillStyle = '#991b1b';
+          ctx.fillRect(gx + 4, topY + 20, gw - 8, 170);
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(gx + gw / 2, GROUND_Y - 95 + oscY, 22, 0, Math.PI * 2);
+          ctx.arc(gx + gw / 2, GROUND_Y - 95 + oscY, 10, 0, Math.PI * 2);
+          ctx.stroke();
+          if (g.maxHp && g.maxHp > 1) {
+            ctx.fillStyle = '#fef08a';
+            ctx.font = '900 15px "Noto Sans KR", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${g.hp}/${g.maxHp}`, gx + gw / 2, GROUND_Y - 90 + oscY);
+          }
+        } else {
+          ctx.fillStyle = '#44403c';
+          ctx.fillRect(gx, topY, gw, 190);
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(gx, topY, gw, 190);
+        }
+
+        // 관문 위 한글 힌트만 표시 (정답 한자 미노출)
+        ctx.fillStyle = 'rgba(28, 25, 23, 0.9)';
+        ctx.fillRect(gx + gw / 2 - 64, topY - 26, 128, 20);
+        ctx.fillStyle = '#fef08a';
+        ctx.font = '800 11px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(g.clue, gx + gw / 2, topY - 12);
+      });
+
+      // 수집 가능한 한자 부적 렌더링 (pickups)
+      lvl.pickups.forEach(pk => {
+        if (pk.collected) return;
+        const t = LESSONS[lvl.lessonId]?.talismans.find(item => item.id === pk.id);
+        if (!t) return;
+        const bob = Math.sin(Date.now() / 220 + pk.x) * 5;
+        ctx.save();
+        ctx.translate(pk.x, pk.y + bob);
+        ctx.fillStyle = '#fef3c7';
+        ctx.strokeStyle = t.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(-16, -21, 32, 42, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = t.color;
+        ctx.font = '900 20px "Noto Serif KR", serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(t.hanja, 0, 7);
+        ctx.restore();
+      });
+
+      // 투사체 렌더링 (projectiles)
+      state.projectiles.forEach(p => {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        if (p.kind === 'axe') {
+          ctx.rotate(Date.now() / 55);
+          ctx.fillStyle = '#d6d3d1';
+          ctx.beginPath();
+          ctx.arc(0, 0, 14, -0.9, 0.9);
+          ctx.arc(0, 0, 14, Math.PI - 0.9, Math.PI + 0.9);
+          ctx.fill();
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(-3, -15, 6, 30);
+        } else if (p.kind === 'fireball') {
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(0, 0, 14, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(0, 0, 7, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.kind === 'water') {
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 18, 9, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.kind === 'slash') {
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(0, 0, 16, -Math.PI * 0.45, Math.PI * 0.45);
+          ctx.stroke();
+        } else if (p.kind === 'wind') {
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(0, -6, 14, 5, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 4, 10, 4, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (p.kind === 'palm') {
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.85)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 16, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.kind === 'sonic') {
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(-4, 0, 12, -0.8, 0.8);
+          ctx.arc(-4, 0, 19, -0.8, 0.8);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, 14, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '900 14px "Noto Serif KR", serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(p.hanja, 0, 5);
+        }
+        ctx.restore();
+      });
+
+      // 특수 시각 이펙트 (한자 뜻별 고유 연출)
+      state.visualEffects.forEach(ef => {
+        const alpha = ef.life / ef.maxLife;
+        const progress = 1 - alpha;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = ef.color;
+        ctx.fillStyle = ef.color;
+        ctx.lineWidth = 3.5;
+
+        if (ef.kind === 'cloud_step') {
+          // 뭉게구름 발판 3덩이
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath();
+          ctx.arc(ef.x - 14, ef.y, 11, 0, Math.PI * 2);
+          ctx.arc(ef.x, ef.y - 4, 14, 0, Math.PI * 2);
+          ctx.arc(ef.x + 14, ef.y, 11, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (ef.kind === 'double_jump') {
+          ctx.beginPath();
+          ctx.ellipse(ef.x, ef.y, 32 * (0.6 + progress * 0.8), 10, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (ef.kind === 'shield_4') {
+          for (let i = 1; i <= 4; i++) {
+            ctx.beginPath();
+            ctx.arc(player.x + player.w / 2, player.y + player.h / 2, 18 + i * 7, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else if (ef.kind === 'house_roof') {
+          // 한옥 기와지붕 결계 (家)
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(ef.x - 45, ef.y + 15);
+          ctx.quadraticCurveTo(ef.x, ef.y - 25, ef.x, ef.y - 32);
+          ctx.quadraticCurveTo(ef.x, ef.y - 25, ef.x + 45, ef.y + 15);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else if (ef.kind === 'lightning_bolt') {
+          // 하늘에서 내리꽂히는 1조 볼트 낙뢰 (兆)
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(ef.x - 15, 20);
+          ctx.lineTo(ef.x + 18, 140);
+          ctx.lineTo(ef.x - 12, 260);
+          ctx.lineTo(ef.x + 10, ef.y);
+          ctx.stroke();
+        } else if (ef.kind === 'time_clock') {
+          // 시간 정지 시계 문자판 (億)
+          ctx.strokeStyle = '#a5b4fc';
+          ctx.beginPath();
+          ctx.arc(ef.x, ef.y, 42, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(ef.x, ef.y);
+          ctx.lineTo(ef.x, ef.y - 30);
+          ctx.moveTo(ef.x, ef.y);
+          ctx.lineTo(ef.x + 22, ef.y);
+          ctx.stroke();
+        } else if (ef.kind === 'heart_wave') {
+          // 하트·온기 파동 (母, 好, 心)
+          const r = 14 + progress * 24;
+          ctx.fillStyle = '#f472b6';
+          ctx.beginPath();
+          ctx.arc(ef.x - r * 0.4, ef.y - r * 0.2, r * 0.45, 0, Math.PI * 2);
+          ctx.arc(ef.x + r * 0.4, ef.y - r * 0.2, r * 0.45, 0, Math.PI * 2);
+          ctx.lineTo(ef.x, ef.y + r * 0.8);
+          ctx.closePath();
+          ctx.fill();
+        } else if (ef.kind === 'sun_flash') {
+          // 12갈래 태양 광선 (日, 明, 露)
+          ctx.strokeStyle = '#fde047';
+          for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) {
+            ctx.beginPath();
+            ctx.moveTo(ef.x + Math.cos(a) * 16, ef.y + Math.sin(a) * 16);
+            ctx.lineTo(ef.x + Math.cos(a) * (35 + progress * 35), ef.y + Math.sin(a) * (35 + progress * 35));
+            ctx.stroke();
+          }
+        } else if (ef.kind === 'tree_sprout') {
+          // 솟아오르는 거목·덩굴 줄기 (木, 林, 生)
+          const hGrow = 90 * progress;
+          ctx.fillStyle = '#15803d';
+          ctx.fillRect(ef.x - 6, ef.y - hGrow, 12, hGrow);
+          ctx.fillStyle = '#4ade80';
+          ctx.beginPath();
+          ctx.arc(ef.x, ef.y - hGrow, 24, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (ef.kind === 'banner_flag') {
+          // 펄럭이는 겨레 깃발 (族)
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(ef.x - 3, ef.y - 95, 6, 95);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(ef.x + 3, ef.y - 92, 48, 30);
+        } else if (ef.kind === 'updraft_pillar') {
+          // 상승 기류 회오리 기둥 (上, 洋)
+          ctx.strokeStyle = '#38bdf8';
+          for (let yOff = 0; yOff < 130; yOff += 26) {
+            ctx.beginPath();
+            ctx.ellipse(ef.x, ef.y - yOff - progress * 30, 26, 7, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else if (ef.kind === 'ground_slam') {
+          // 지면 내려찍기 양옆 충격파 (下)
+          const spread = 20 + progress * 75;
+          ctx.fillStyle = '#d6d3d1';
+          ctx.fillRect(ef.x - spread - 12, ef.y - 16, 14, 16);
+          ctx.fillRect(ef.x + spread, ef.y - 16, 14, 16);
+        } else if (ef.kind === 'bull_charge') {
+          // 황소·장정 돌진 뿔 & 바람 궤적 (牛, 男, 夫)
+          const dir = player.facing;
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 4;
+          for (let lineY = -14; lineY <= 14; lineY += 14) {
+            ctx.beginPath();
+            ctx.moveTo(player.x + player.w / 2 - dir * 48, player.y + player.h / 2 + lineY);
+            ctx.lineTo(player.x + player.w / 2 - dir * 12, player.y + player.h / 2 + lineY);
+            ctx.stroke();
+          }
+        } else if (ef.kind === 'glide_wing') {
+          // 새 날개 & 비단 자락 활공 궤적 (鳥, 女, 姊)
+          ctx.strokeStyle = '#fda4af';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(player.x + player.w / 2, player.y + 10, 32, Math.PI * 1.1, Math.PI * 1.9);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(ef.x, ef.y, 38 * (0.4 + progress), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+
+      // 파티클 렌더링
+      state.particles.forEach(pt => {
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+      });
+
+      // 꼬마 도술사 캐릭터 렌더링
+      drawPlayer();
+
+      ctx.restore();
+      requestAnimationFrame(() => {
+        update();
+        render();
+      });
+    }
+
+    function drawPlayer() {
+      const px = player.x;
+      const py = player.y;
+      const activeT = getActiveTalisman();
+
+      ctx.save();
+      // 바위 변신(山) 상태
+      if (player.stoneFormTimer > 0) {
+        ctx.fillStyle = '#78716c';
+        ctx.beginPath();
+        ctx.roundRect(px - 4, py + 4, player.w + 8, player.h - 4, 10);
+        ctx.fill();
+        ctx.strokeStyle = '#d6d3d1';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else if (player.dashTimer > 0 && player.dashType === '牛') {
+        // 황소(牛) 변신 돌진 외형 (황소 몸통 + 붉은 눈 + 황금 뿔)
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath();
+        ctx.roundRect(px - 8, py + 12, player.w + 16, player.h - 12, 10);
+        ctx.fill();
+        const hornX = player.facing > 0 ? px + player.w + 6 : px - 6;
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(hornX, py + 16, 10, player.facing > 0 ? -0.6 : Math.PI - 0.8, player.facing > 0 ? 0.8 : Math.PI + 0.6);
+        ctx.stroke();
+      } else {
+        // 도복 몸통
+        ctx.fillStyle = activeT ? activeT.color : '#f59e0b';
+        ctx.beginPath();
+        ctx.roundRect(px + 4, py + 18, player.w - 8, 22, 6);
+        ctx.fill();
+
+        // 얼굴 & 도사 갓/머리띠
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.arc(px + player.w / 2, py + 12, 11, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#1c1917';
+        ctx.fillRect(px + 4, py + 2, player.w - 8, 5);
+        // 눈
+        const eyeX = player.facing > 0 ? px + 20 : px + 10;
+        ctx.fillRect(eyeX, py + 10, 3, 4);
+      }
+
+      // 4중 수호 방패(四) 회전 고리 표시
+      if (player.shieldCharges > 0) {
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(px + player.w / 2, py + player.h / 2, 28, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 머리 위 현재 장착 한자 문양
+      if (activeT) {
+        ctx.fillStyle = '#fef3c7';
+        ctx.font = '900 14px "Noto Serif KR", serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(activeT.hanja, px + player.w / 2, py - 6);
+      }
+      ctx.restore();
+    }
+
+    // ==================== 8. UI 제어 & 초기화 ====================
+    function selectIntroLesson(id) {
+      state.lessonId = id;
+      [4, 5, 6, 7, 8].forEach(num => {
+        const el = document.getElementById(`intro-l${num}`);
+        if (!el) return;
+        if (num === id) {
+          el.className = 'py-2.5 px-1 rounded-xl border-2 border-amber-400 bg-amber-500/25 text-amber-200 font-extrabold text-xs';
+        } else {
+          el.className = 'py-2.5 px-1 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 font-extrabold text-xs';
+        }
+      });
+    }
+
+    function startGame() {
+      sound.init();
+      document.getElementById('intro-overlay').classList.add('hidden');
+      switchLesson(state.lessonId);
+      state.started = true;
+    }
+
+    function switchLesson(lessonId) {
+      state.lessonId = lessonId;
+      state.unlocked = new Set();
+      state.activeId = null;
+      state.inExamZone = false;
+      state.checkpoint = { x: 110, y: GROUND_Y - player.h };
+      state.projectiles = [];
+      state.particles = [];
+      state.visualEffects = [];
+      state.level = buildLevelForLesson(lessonId);
+
+      player.x = 110;
+      player.y = GROUND_Y - player.h;
+      player.vx = 0;
+      player.vy = 0;
+      player.stoneFormTimer = 0;
+      state.cameraX = 0;
+
+      [4, 5, 6, 7, 8].forEach(num => {
+        const btn = document.getElementById(`btn-lesson-${num}`);
+        if (!btn) return;
+        if (num === lessonId) {
+          btn.className = 'px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition bg-amber-500 text-stone-950 shrink-0';
+        } else {
+          btn.className = 'px-2 sm:px-2.5 py-1 rounded-lg text-xs font-extrabold transition text-stone-300 hover:text-white shrink-0';
+        }
+      });
+
+      document.getElementById('header-subtitle').textContent = LESSONS[lessonId].subtitle;
+      document.getElementById('active-pill').classList.add('hidden');
+      document.getElementById('win-overlay').classList.add('hidden');
+      updateCollectedUI();
+      renderTalismanBar();
+    }
+
+    function selectTalisman(id, force = false) {
+      if (!force && !state.unlocked.has(id)) {
+        showToast('아직 획득하지 않은 부적입니다! 연습 구간의 부적을 먼저 모으세요.');
+        return;
+      }
+      state.activeId = id;
+      sound.switchTalisman(id);
+      const t = getTalismanById(id);
+      const blind = isExamBlindMode();
+      const pill = document.getElementById('active-pill');
+      pill.classList.remove('hidden');
+      document.getElementById('active-hanja').textContent = t.hanja;
+      document.getElementById('active-hanja').style.color = t.color;
+      document.getElementById('active-title').textContent = blind ? `실전 시험 중 (${t.hanja})` : `${t.hun} ${t.eum} (${t.hanja})`;
+      document.getElementById('active-key').textContent = t.key;
+      document.getElementById('active-power').textContent = blind ? '뜻·음 비공개 · [Z] 도술 발동' : t.power;
+      renderTalismanBar();
+    }
+
+    function renderTalismanBar() {
+      const bar = document.getElementById('talisman-bar');
+      const list = LESSONS[state.lessonId].talismans;
+      const blind = isExamBlindMode();
+      const isMany = list.length >= 16;
+      bar.innerHTML = list.map(t => {
+        const unlocked = state.unlocked.has(t.id);
+        const active = state.activeId === t.id;
+        return `
+          <button onclick="selectTalisman(${t.id})"
+            class="talisman-slot shrink-0 ${isMany ? 'w-11 sm:w-12' : 'w-12 sm:w-14'} py-1 px-0.5 rounded-xl border-2 text-center ${
+              active ? 'talisman-active' : unlocked ? 'bg-amber-50 border-amber-500 text-stone-900' : 'bg-stone-800/80 border-stone-700 text-stone-500 opacity-60'
+            }">
+            <div class="text-[9px] sm:text-[10px] font-bold leading-none mb-0.5">${t.key}</div>
+            <div class="hanja-font text-base sm:text-lg font-black leading-tight" style="color:${unlocked ? t.color : '#78716c'}">${t.hanja}</div>
+            <div class="text-[9px] font-bold truncate">${unlocked ? (blind ? '???' : `${t.hun} ${t.eum}`) : '미획득'}</div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function updateCollectedUI() {
+      const total = LESSONS[state.lessonId].talismans.length;
+      document.getElementById('collected-count').textContent = `${state.unlocked.size} / ${total}`;
+    }
+
+    function toggleCodex(open) {
+      const overlay = document.getElementById('codex-overlay');
+      if (!open) {
+        overlay.classList.add('hidden');
+        return;
+      }
+      const lesson = LESSONS[state.lessonId];
+      const blind = isExamBlindMode();
+      document.getElementById('codex-title').textContent = blind ? `${lesson.title} · 한자 도감 (실전 뜻·음 비공개)` : `${lesson.title} · 한자 도감`;
+      document.getElementById('codex-grid').innerHTML = lesson.talismans.map(t => {
+        const unlocked = state.unlocked.has(t.id);
+        return `
+          <div onclick="${unlocked ? `selectTalisman(${t.id}); toggleCodex(false);` : ''}"
+            class="p-3 rounded-2xl border ${unlocked ? 'bg-white border-amber-400 cursor-pointer hover:bg-amber-50' : 'bg-stone-200/70 border-stone-300 opacity-70'}">
+            <div class="flex items-center gap-2.5 mb-1">
+              <div class="hanja-font text-3xl font-black w-11 h-11 rounded-xl bg-amber-100 flex items-center justify-center" style="color:${t.color}">${t.hanja}</div>
+              <div>
+                <div class="font-extrabold text-sm text-stone-900">${blind ? '??? (실전 비공개)' : `${t.hun} ${t.eum}`} <span class="text-xs text-stone-500">[${t.key}]</span></div>
+                <div class="text-xs font-bold text-red-700">${blind ? '한자 모양만 보고 추리' : t.power}</div>
+              </div>
+            </div>
+            <p class="text-xs text-stone-700 leading-relaxed">${blind ? '실전 시험 구간에서는 풀이와 뜻·음이 가려집니다.' : t.desc}</p>
+          </div>
+        `;
+      }).join('');
+      overlay.classList.remove('hidden');
+    }
+
+    function setHintBanner(title, desc) {
+      document.getElementById('hint-title').textContent = title;
+      document.getElementById('hint-desc').textContent = desc;
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+    }
+
+    function resetToCheckpoint() {
+      player.x = state.checkpoint.x;
+      player.y = state.checkpoint.y;
+      player.vx = 0;
+      player.vy = 0;
+      showToast('체크포인트로 복귀했습니다.');
+    }
+
+    function replayLesson() {
+      document.getElementById('win-overlay').classList.add('hidden');
+      switchLesson(state.lessonId);
+      state.started = true;
+    }
+
+    function nextLesson() {
+      const next = state.lessonId >= 8 ? 4 : state.lessonId + 1;
+      document.getElementById('win-overlay').classList.add('hidden');
+      switchLesson(next);
+      state.started = true;
+    }
+
+    function doJump() {
+      if (!state.started) return;
+      if (player.onGround) {
+        player.vy = JUMP_FORCE;
+        player.onGround = false;
+        player.jumpsUsed = 1;
+        sound.jump();
+      } else {
+        const activeT = getActiveTalisman();
+        if (activeT && ['足', '九', '子', '雲', '弟', '妹'].includes(activeT.hanja)) {
+          triggerActiveSkill();
+        }
+      }
+    }
+
+    // 키보드 및 터치 이벤트 등록
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toUpperCase();
+      if (e.key === 'ArrowLeft' || k === 'A') keys.left = true;
+      if (e.key === 'ArrowRight' || k === 'D') keys.right = true;
+      if (e.key === ' ' || e.key === 'ArrowUp' || k === 'W') {
+        if (!keys.up) doJump();
+        keys.up = true;
+      }
+      if (k === 'Z' || k === 'X' || e.key === 'Enter') triggerActiveSkill();
+      if (k === 'R' && !e.shiftKey && state.lessonId !== 5 && state.lessonId !== 8) resetToCheckpoint();
+
+      // 단축키로 부적 전환
+      if (state.level) {
+        const found = LESSONS[state.lessonId].talismans.find(t => t.key === k || t.key === e.key);
+        if (found) selectTalisman(found.id);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toUpperCase();
+      if (e.key === 'ArrowLeft' || k === 'A') keys.left = false;
+      if (e.key === 'ArrowRight' || k === 'D') keys.right = false;
+      if (e.key === ' ' || e.key === 'ArrowUp' || k === 'W') keys.up = false;
+    });
+
+    canvas.addEventListener('click', () => triggerActiveSkill());
+
+    // 모바일 버튼 바인딩
+    const bindHold = (id, prop) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[prop] = true; });
+      el.addEventListener('touchend', (e) => { e.preventDefault(); keys[prop] = false; });
+    };
+    bindHold('touch-left', 'left');
+    bindHold('touch-right', 'right');
+    document.getElementById('touch-jump').addEventListener('touchstart', (e) => { e.preventDefault(); doJump(); keys.up = true; });
+    document.getElementById('touch-jump').addEventListener('touchend', (e) => { e.preventDefault(); keys.up = false; });
+    document.getElementById('touch-skill').addEventListener('touchstart', (e) => { e.preventDefault(); triggerActiveSkill(); });
+
+    function resizeCanvas() {
+      const parent = canvas.parentElement;
+      canvas.width = parent.clientWidth;
+      canvas.height = parent.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    window.onload = function () {
+      resizeCanvas();
+      switchLesson(4);
+      render();
+    };
+  </script>
+</body>
+</html>
